@@ -1,6 +1,6 @@
 # Kalkulator Server DEV & STAGING
 
-Simulasi pengadaan dua server fisik terpisah. Data awal fiktif. Tidak perlu backend atau database.
+Simulasi pengadaan dua server fisik terpisah. Data awal: 30 entri Project Register DSD, diringkas menjadi 25 baris sizing. Host bersama tidak dihitung ganda; empat entri TBA masih placeholder. Kapasitas adalah estimasi, bukan metrik produksi. Tidak perlu backend atau database.
 
 ## Jalankan lokal
 
@@ -14,8 +14,8 @@ Buka http://127.0.0.1:8765/. Jika port sudah dipakai, ganti `8765` pada perintah
 
 ## Simulasi dan cetak
 
-1. Tambah atau edit proyek. Isi vCPU, RAM dan disk untuk DEV dan STAGING.
+1. Tambah atau edit proyek. Isi vCPU, RAM dan disk untuk DEV dan STAGING. ETA opsional, kosong karena register tidak mencantumkan target proyek.
 2. Ubah asumsi lewat **Asumsi sizing**. Buka **Spesifikasi** untuk BOM per server.
 3. Klik **Salin RFQ** untuk teks vendor tanpa anggaran. Klik **PDF anggaran**, lalu pilih **Save as PDF** untuk mencetak spesifikasi dan estimasi kedua server.
 
-[Contoh PDF spesifikasi lengkap](contoh-spesifikasi-server.pdf). Estimasi bukan penawaran vendor; stok dan kompatibilitas komponen perlu dikonfirmasi. Perubahan simulasi tersimpan di browser, bukan di GitHub.
+[Contoh format PDF dengan data fiktif](contoh-spesifikasi-server.pdf). Untuk hasil DSD, gunakan **PDF anggaran** dari aplikasi. Estimasi bukan penawaran vendor; stok dan kompatibilitas komponen perlu dikonfirmasi. Simulasi lama tetap tersimpan di browser. Untuk menggantinya dengan data awal, pilih **Asumsi sizing → Pulihkan data DSD**.

@@ -1,8 +1,30 @@
-// Synthetic workloads; not sourced from a project register.
-const EXAMPLES = [
-  { no: 1, name: 'Contoh Aplikasi', dev: [12, 32, 220], stg: [16, 56, 320] },
-  { no: 2, name: 'Contoh Database', dev: [16, 48, 400], stg: [20, 88, 520], win: true },
-  { no: 3, name: 'Contoh Integrasi', dev: [12, 28, 260], stg: [16, 48, 370] },
+// Project Register, no. 1–30. Each tuple is [vCPU, RAM GB, SSD GB]. Shared hosts count once.
+const DSD = [
+  {"no": "1", "name": "SQ-BCA Travel Fair", "dev": [2, 4, 40], "stg": [2, 4, 40]},
+  {"no": "2", "name": "Garuda PLP (GA PLP)", "dev": [4, 8, 100], "stg": [4, 16, 100]},
+  {"no": "3, 9, 11, 16, 23, 24, 25", "name": "Host bersama: Hermes, Galileo Rewards (GRS), Olympus, PULSE, PH Maverick, PH Odessy, PH Argonauts", "dev": [4, 8, 100], "stg": [4, 8, 100]},
+  {"no": "4", "name": "IRIS (GIP Instance), DEV gabungan", "dev": [4, 8, 80], "stg": [2, 8, 60]},
+  {"no": "5", "name": "IRIS (ATI Instance), DEV ikut GIP", "dev": [0, 0, 0], "stg": [2, 8, 60]},
+  {"no": "6", "name": "LCCS", "dev": [2, 8, 60], "stg": [4, 8, 80]},
+  {"no": "7", "name": "Agrodana MT4 Stop Control (Linux)", "dev": [2, 4, 40], "stg": [2, 8, 60]},
+  {"no": "7", "name": "Agrodana MT4 Stop Control (Windows)", "dev": [2, 4, 60], "stg": [2, 4, 60], "win": true},
+  {"no": "8", "name": "Timkado Travelcast", "dev": [2, 4, 40], "stg": [2, 8, 40]},
+  {"no": "10", "name": "Argus / ATI One", "dev": [2, 8, 60], "stg": [2, 8, 60]},
+  {"no": "12", "name": "FlyKoto v2.0", "dev": [2, 4, 40], "stg": [2, 4, 40]},
+  {"no": "13", "name": "ATI Website (tanpa server ATI)", "dev": [0, 0, 0], "stg": [0, 0, 0]},
+  {"no": "14", "name": "ETM AU, DEV gabungan", "dev": [2, 4, 40], "stg": [2, 4, 40]},
+  {"no": "15", "name": "ETM NZ, DEV ikut AU", "dev": [0, 0, 0], "stg": [2, 4, 40]},
+  {"no": "17", "name": "Themis (SQ Fare Filing Automation)", "dev": [2, 4, 40], "stg": [2, 4, 40]},
+  {"no": "18", "name": "Muse", "dev": [2, 4, 60], "stg": [2, 4, 60]},
+  {"no": "19", "name": "RAGnosis", "dev": [2, 8, 60], "stg": [4, 8, 60]},
+  {"no": "20", "name": "Arkon", "dev": [2, 8, 60], "stg": [2, 8, 60]},
+  {"no": "21", "name": "Scribe", "dev": [2, 4, 60], "stg": [2, 8, 60]},
+  {"no": "22", "name": "FlyNotify", "dev": [2, 4, 40], "stg": [2, 8, 60]},
+  {"no": "26", "name": "Astraea (2 VM STAGING)", "dev": [4, 16, 100], "stg": [8, 32, 200]},
+  {"no": "27", "name": "TBA 27 (placeholder)", "dev": [2, 4, 40], "stg": [2, 8, 60]},
+  {"no": "28", "name": "TBA 28 (placeholder)", "dev": [2, 4, 40], "stg": [2, 8, 60]},
+  {"no": "29", "name": "TBA 29 (placeholder)", "dev": [2, 4, 40], "stg": [2, 8, 60]},
+  {"no": "30", "name": "TBA 30 (placeholder)", "dev": [2, 4, 40], "stg": [2, 8, 60]},
 ];
 
 // CPU ladder, 5th Gen Xeon Scalable (LGA4677), fits Dell R760 / HPE DL380 Gen11 / Lenovo SR650 V3.
@@ -149,7 +171,7 @@ function size(rows, p) {
   return { dev: sizeEnv(totals(rows, 'dev'), p, p.dev), stg: sizeEnv(totals(rows, 'stg'), p, p.stg) };
 }
 
-if (typeof module !== 'undefined') module.exports = { EXAMPLES, CPUS, DRIVE_TB, GPUS, PLAT, bom, watts, DEFAULTS, totals, pickMem, drivesFor, sizeEnv, size };
+if (typeof module !== 'undefined') module.exports = { DSD, CPUS, DRIVE_TB, GPUS, PLAT, bom, watts, DEFAULTS, totals, pickMem, drivesFor, sizeEnv, size };
 
 
 
