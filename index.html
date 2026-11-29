@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f6f7fb">
 <link rel="icon" href="data:,">
-<title>Kalkulator server DEV &amp; STAGING | Demo</title>
+<title>Kalkulator server DEV &amp; STAGING | Demo ATI</title>
 <style>
   /* Blue identifies actions; lavender groups results. */
   :root{color-scheme:light;--paper:#f6f7fb;--surface:#fff;--soft:#d9def4;--ink:#1f1e36;--muted:#454c65;--line:#d6d9e7;--edge:#6b728d;--accent:#4059c6;--dark:#1f1e53;--error:#8c2629}
@@ -40,6 +40,9 @@
   .symbols{position:absolute;width:0;height:0;pointer-events:none}
   .brand,.actions,.bar{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
   .bar{justify-content:space-between}
+  .brand{gap:.75rem;flex-wrap:nowrap;min-width:0}
+  .brand-copy{border-left:1px solid var(--line);padding-left:.75rem}
+  .ati-logo{display:block;width:126px;height:auto;flex:none}
   .small,small{font-size:.8125rem}
   .muted,dt,th,.scan{color:var(--muted)}
   .error,.danger{color:var(--error)}
@@ -127,6 +130,7 @@
     h1{font-size:1.15rem}
     .brand,.bar{row-gap:.55rem}
     main{gap:.65rem;margin-top:.65rem}
+    .ati-logo{width:98px}
     .panel-head,.lane,.budget,.totals{padding-inline:.7rem}
     .panel-head{min-height:0;padding-block:.35rem}
     .search{margin:.55rem .7rem}
@@ -153,6 +157,8 @@
     .print-only h2{font-size:16pt;margin-bottom:3mm}
     .print-only article+article{break-before:page}
     .print-only table{font-size:9.5pt;margin-top:3mm}
+    .print-brand{border-bottom:1px solid var(--accent);padding-bottom:3mm;margin-bottom:4mm}
+    .print-brand .ati-logo{width:36mm}
     .print-only tr{break-inside:avoid}
     .print-only p{font-size:9pt;margin:.35rem 0;overflow-wrap:anywhere}
   }
@@ -169,7 +175,7 @@
   <symbol id="i-copy" viewBox="0 0 20 20"><rect x="7" y="7" width="9" height="10" rx="1"/><path d="M13 4H4v10"/></symbol>
 </svg>
 <header class="bar">
-  <div><h1>Kalkulator server</h1><p class="small muted">DEV &amp; STAGING · Data contoh</p></div>
+  <div class="brand"><img class="ati-logo" src="ati-logo.png" alt="ATI Business Group" width="567" height="179" fetchpriority="high"><div class="brand-copy"><h1>Kalkulator server</h1><p class="small muted">DEV &amp; STAGING · Data contoh</p></div></div>
   <nav aria-label="Pengaturan kalkulator"><button type="button" data-open="settings" disabled>Asumsi sizing</button></nav>
 </header>
 <main>
@@ -360,7 +366,8 @@
     const total = totalPrice(...prices);
     $('grand-price').textContent = total ? range(total) : pages.length === 2 ? 'Perlu penawaran' : 'Belum lengkap';
     $('print-specs').innerHTML = pages.length !== 2 ? '<p>Spesifikasi belum lengkap untuk dua server.</p>' : pages.map(({label,model,estimate,spec},i) =>
-      `<article><h2>${label} · ${esc(model)}</h2><p>1 server fisik · Simulasi pengadaan</p>
+      `<article><div class="print-brand"><img class="ati-logo" src="ati-logo.png" alt="ATI Business Group" width="567" height="179"></div>
+      <h2>${label} · ${esc(model)}</h2><p>1 server fisik · Simulasi pengadaan ATI · Data contoh</p>
       <p><strong>Estimasi ${label}: ${range(estimate)}</strong></p>${i ? '' : `<p><strong>Total estimasi DEV + STAGING: ${range(total)}</strong></p>`}
       <table><tbody>${tableRows(spec)}</tbody></table><p>${stockNote}</p>
       ${estimate ? `<p>Pembanding: ${priceSource} (Rp${fmt(PRICE_BASELINE)}, konfigurasi berbeda, inden). ${PRICE_SCOPE}</p>` : ''}
