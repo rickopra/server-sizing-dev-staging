@@ -1,0 +1,155 @@
+// Synthetic workloads; not sourced from a project register.
+const EXAMPLES = [
+  { no: 1, name: 'Contoh Aplikasi', dev: [12, 32, 220], stg: [16, 56, 320] },
+  { no: 2, name: 'Contoh Database', dev: [16, 48, 400], stg: [20, 88, 520], win: true },
+  { no: 3, name: 'Contoh Integrasi', dev: [12, 28, 260], stg: [16, 48, 370] },
+];
+
+// CPU ladder, 5th Gen Xeon Scalable (LGA4677), fits Dell R760 / HPE DL380 Gen11 / Lenovo SR650 V3.
+// First rung with enough cores wins. ponytail: fixed ladder, not a price optimiser; add SKUs when vendors quote others.
+const CPUS = [
+  { sockets: 1, sku: 'Intel Xeon Silver 4510', cores: 12, ghz: '2.4 / 4.1', tdp: 150, mem: 'DDR5-4400' },
+  { sockets: 1, sku: 'Intel Xeon Silver 4514Y', cores: 16, ghz: '2.0 / 3.4', tdp: 150, mem: 'DDR5-4400' },
+  { sockets: 2, sku: 'Intel Xeon Silver 4510', cores: 12, ghz: '2.4 / 4.1', tdp: 150, mem: 'DDR5-4400' },
+  { sockets: 2, sku: 'Intel Xeon Silver 4514Y', cores: 16, ghz: '2.0 / 3.4', tdp: 150, mem: 'DDR5-4400' },
+  { sockets: 2, sku: 'Intel Xeon Gold 6542Y', cores: 24, ghz: '2.9 / 4.1', tdp: 250, mem: 'DDR5-5200 (verify)' },
+  { sockets: 2, sku: 'Intel Xeon Gold 6548Y+', cores: 32, ghz: '2.5 / 4.1', tdp: 250, mem: 'DDR5-5200' },
+];
+const DIMM_GB = [16, 32, 64];
+const DRIVE_TB = { RI: [1.92, 3.84, 7.68], MU: [1.6, 3.2, 6.4] }; // RI = read-intensive ~1 DWPD, MU = mixed-use ~3 DWPD
+const GPUS = {
+  none: null,
+  L4: { name: 'NVIDIA L4 24 GB (PCIe, 72 W, passive)', w: 72 },
+  L40S: { name: 'NVIDIA L40S 48 GB (PCIe, 350 W, passive, needs GPU enablement kit)', w: 350 },
+};
+// Platform names verified on OEM pages/listings; items marked (verify) need vendor P/N confirmation.
+const PLAT = {
+  dell: {
+    model: 'Dell PowerEdge R760 (2U rack, 2-socket, 4th/5th Gen Xeon Scalable)',
+    raid: { SATA: 'Dell PERC H755 (8 GB NV cache, SAS/SATA)', SAS: 'Dell PERC H755 (8 GB NV cache, SAS/SATA)', NVMe: 'Dell PERC H965i (8 GB NV cache, NVMe/SAS/SATA)' },
+    boot: 'Dell BOSS-N1, 2 x 480 GB M.2 NVMe, hardware RAID 1, rear hot-swap',
+    bmc: 'iDRAC9 Enterprise licence, dedicated 1GbE management port',
+    psu: [800, 1100, 1400], tpm: 'TPM 2.0 v3', rails: 'ReadyRails sliding rails + cable management arm',
+    warranty: '3 years ProSupport, next business day onsite (Keep Your Hard Drive optional)',
+  },
+  hpe: {
+    model: 'HPE ProLiant DL380 Gen11 (2U rack, 2-socket, 4th/5th Gen Xeon Scalable)',
+    raid: { SATA: 'HPE MR408i-o Gen11 (4 GB cache, OCP, tri-mode)', SAS: 'HPE MR408i-o Gen11 (4 GB cache, OCP, tri-mode)', NVMe: 'HPE MR408i-o Gen11 (4 GB cache, OCP, tri-mode)' },
+    boot: 'HPE NS204i-u Gen11 boot device, 2 x 480 GB M.2 NVMe, hardware RAID 1, hot-plug',
+    bmc: 'HPE iLO 6 Advanced licence, dedicated 1GbE management port',
+    psu: [800, 1000, 1600], tpm: 'TPM 2.0 (built in)', rails: 'Easy Install rail kit + cable management arm',
+    warranty: '3 years HPE Tech Care Essential (or Foundation Care NBD)',
+    note: 'DL380 Gen11 end of sale April 2028 per eosl.ai citing HPE (INFERRED, confirm with HPE).',
+  },
+  lenovo: {
+    model: 'Lenovo ThinkSystem SR650 V3 (2U rack, 2-socket, 4th/5th Gen Xeon Scalable)',
+    raid: { SATA: 'ThinkSystem RAID 940-8i 4GB Flash PCIe Gen4 12Gb', SAS: 'ThinkSystem RAID 940-8i 4GB Flash PCIe Gen4 12Gb', NVMe: 'ThinkSystem RAID 940-8i 4GB Flash (tri-mode, verify NVMe backplane)' },
+    boot: 'ThinkSystem M.2 RAID boot adapter, 2 x 480 GB M.2 NVMe, RAID 1 (verify kit P/N)',
+    bmc: 'XClarity Controller 2 (XCC2) with Platinum upgrade (verify tier), dedicated 1GbE port',
+    psu: [750, 1100, 1800], tpm: 'TPM 2.0 (built in)', rails: 'ThinkSystem toolless slide rail kit + cable management arm',
+    warranty: '3 years Premier Support, next business day onsite',
+  },
+};
+const ALT = { dell: 'HPE DL380 Gen11 or Lenovo SR650 V3', hpe: 'Dell R760 or Lenovo SR650 V3', lenovo: 'Dell R760 or HPE DL380 Gen11' };
+const FORMAT_FACTOR = 0.93; // vendor TB (10^12) to usable TiB-ish after RAID metadata and filesystem.
+
+const DEFAULTS = {
+  growth: 20, hostRam: 8, ramMax: 90, reserveCores: 2, snap: 20, fill: 80, nic: '25', brand: 'dell',
+  dev: { ratio: 4, raid: '10', cls: 'RI', driveTB: 1.92, iface: 'SATA', gpu: 'none' },
+  stg: { ratio: 2, raid: '10', cls: 'MU', driveTB: 1.6, iface: 'SAS', gpu: 'none' },
+};
+
+function totals(rows, env) {
+  const t = { vcpu: 0, ram: 0, ssd: 0, win: 0 };
+  for (const r of rows) {
+    const [v, m, s] = r[env];
+    t.vcpu += v; t.ram += m; t.ssd += s;
+    if (r.win && v > 0) t.win++;
+  }
+  return t;
+}
+
+function pickMem(needGB, sockets, maxUse = 100) {
+  // Balanced population only: every channel filled equally (8 channels per socket), 1 DIMM per channel first.
+  for (const dpc of [1, 2]) {
+    const n = 8 * sockets * dpc;
+    const size = DIMM_GB.find(g => g * n * maxUse / 100 >= needGB);
+    if (size) return { n, size, gb: n * size, dpc };
+  }
+  return null;
+}
+
+function drivesFor(needGB, raid, driveTB) {
+  const d = Math.ceil(needGB / (driveTB * 1000 * FORMAT_FACTOR)); // data drives needed
+  const n = raid === '10' ? Math.max(4, 2 * d) : raid === '5' ? Math.max(3, d + 1) : Math.max(4, d + 2);
+  const dataDrives = raid === '10' ? n / 2 : raid === '5' ? n - 1 : n - 2;
+  return { n, usableTB: +(dataDrives * driveTB).toFixed(2) };
+}
+
+function sizeEnv(t, p, e) {
+  const g = 1 + p.growth / 100;
+  const threads = Math.ceil((t.vcpu * g) / e.ratio) + p.reserveCores * 2;
+  const cores = Math.ceil(threads / 2); // Hyper-Threading: 2 threads per core
+  const cpu = CPUS.find(c => c.cores * c.sockets >= cores);
+  if (!cpu) return { error: `Needs ${cores} physical cores, above the largest single-server rung (64 cores). Raise the overcommit ratio or split the workload.` };
+  const ramNeed = Math.ceil(t.ram * g + p.hostRam);
+  const mem = pickMem(ramNeed, cpu.sockets, p.ramMax);
+  if (!mem) return { error: `Needs ${ramNeed} GB RAM, above ${cpu.sockets * 16 * 64} GB for this CPU count.` };
+  const ssdNeed = Math.ceil((t.ssd * g * (1 + p.snap / 100)) / (p.fill / 100));
+  const st = drivesFor(ssdNeed, e.raid, e.driveTB);
+  if (st.n > 24) return { error: `Needs ${st.n} drives, above a 24-bay chassis. Pick larger drives.` };
+  const physCores = cpu.cores * cpu.sockets;
+  const usableThreads = physCores * 2 - p.reserveCores * 2;
+  return {
+    t, threads, cores, cpu, physCores, ramNeed, mem, ssdNeed, st,
+    bays: st.n <= 6 ? 8 : st.n <= 14 ? 16 : 24,
+    effRatio: usableThreads > 0 ? +(t.vcpu / usableThreads).toFixed(2) : 0,
+    ramUse: Math.round((ramNeed / mem.gb) * 100),
+  };
+}
+
+// ponytail: rough power budget (TDP + 8 W/DIMM + 10 W/drive + GPU + 150 W board/fans); vendor power calculator is final.
+function watts(r, e) {
+  return r.cpu.tdp * r.cpu.sockets + 8 * r.mem.n + 10 * (r.st.n + 2) + (GPUS[e.gpu] ? GPUS[e.gpu].w : 0) + 150;
+}
+
+function bom(r, e, p, env) {
+  const P = PLAT[p.brand], c = r.cpu, w = watts(r, e);
+  const psu = P.psu.find(x => x >= w * 1.2) || P.psu[P.psu.length - 1];
+  const raidName = { '10': 'RAID 10 (striped mirrors)', '5': 'RAID 5 (single parity)', '6': 'RAID 6 (dual parity)' }[e.raid];
+  const cls = e.cls === 'RI' ? 'read-intensive (~1 DWPD)' : 'mixed-use (~3 DWPD)';
+  const winCores = Math.max(16, r.physCores);
+  const rows = [
+    ['Purpose', env === 'dev' ? 'DEV hypervisor host (Proxmox VE), physically separate from STAGING' : 'STAGING hypervisor host (Proxmox VE), physically separate from DEV'],
+    ['Platform', P.model],
+    ['Alternative', ALT[p.brand] + ' with the same BOM'],
+    ['CPU', `${c.sockets} x ${c.sku} (${c.cores} cores / ${c.cores * 2} threads each, ${c.ghz} GHz, ${c.tdp} W, ${c.mem})${c.sockets === 1 ? '; second socket empty, upgrade path' : ''}`],
+    ['CPU total', `${r.physCores} cores / ${r.physCores * 2} threads (need ${r.cores} cores / ${r.threads} threads)`],
+    ['Memory', `${r.mem.n} x ${r.mem.size} GB DDR5 RDIMM ECC = ${r.mem.gb} GB, ${r.mem.dpc} DIMM per channel, all ${8 * c.sockets} channels populated (need ${r.ramNeed} GB)`],
+    ['Boot', P.boot + ' (hypervisor OS only)'],
+    ['Chassis bays', `${r.bays} x 2.5in front bays (${r.st.n} populated, ${r.bays - r.st.n} free for growth)`],
+    ['VM data drives', `${r.st.n} x ${e.driveTB} TB enterprise ${e.iface} SSD, ${cls}, hot-plug`],
+    ['RAID', `${raidName}, usable ~${r.st.usableTB} TB raw-after-RAID (need ${(r.ssdNeed / 1000).toFixed(2)} TB)`],
+    ['RAID controller', P.raid[e.iface] + ', hardware RAID with cache protection'],
+    ['Network (data)', `1 x dual-port ${p.nic === '25' ? '10/25GbE SFP28' : '10GbE SFP+'} adapter (OCP 3.0 or PCIe, e.g. ${p.nic === '25' ? 'Broadcom 57414 / Intel E810-XXV' : 'Broadcom 57412 / Intel X710'}) + optics or DAC to match switch`],
+    ['Network (other)', '2 x 1GbE RJ45 (LOM or adapter) for management/backup VLAN'],
+    ['Management', P.bmc],
+    ['GPU', GPUS[e.gpu] ? GPUS[e.gpu].name : 'None selected'],
+    ['Power', `2 x ${psu} W Platinum hot-plug PSU, redundant 1+1 (estimated load ~${w} W)`],
+    ['Security', P.tpm + ', Secure Boot, chassis intrusion switch, locking bezel'],
+    ['Rack', P.rails],
+    ['Warranty', P.warranty],
+    ['Software', `Proxmox VE (subscription optional). Windows Server 2025 Standard: ${winCores} core licences for this host (all physical cores, min 16) for Windows VMs${r.t.win ? '' : ' (not needed: no Windows VM)'}`],
+  ];
+  if (P.note) rows.push(['Lifecycle', P.note]);
+  return rows;
+}
+
+function size(rows, p) {
+  return { dev: sizeEnv(totals(rows, 'dev'), p, p.dev), stg: sizeEnv(totals(rows, 'stg'), p, p.stg) };
+}
+
+if (typeof module !== 'undefined') module.exports = { EXAMPLES, CPUS, DRIVE_TB, GPUS, PLAT, bom, watts, DEFAULTS, totals, pickMem, drivesFor, sizeEnv, size };
+
+
+
