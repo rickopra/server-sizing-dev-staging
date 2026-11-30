@@ -236,7 +236,7 @@
       <summary>Cara hitung dan catatan pengadaan</summary>
       <ul class="small">
         <li><strong>CPU:</strong> ambang awal DEV 2,5 dan STAGING 2 vCPU per thread, setelah cadangan host. Dua thread SMT bukan dua core fisik. Uji beban puncak.</li>
-        <li><strong>RAM:</strong> kebutuhan VM + pertumbuhan + cadangan hypervisor. Untuk simulasi STAGING Lenovo 256 GB, pilih 8 × 16 GB per CPU dan batas RAM 96%. Kebutuhan 244 GB memakai 95,3%. Uji beban puncak sebelum membeli.</li>
+        <li><strong>RAM:</strong> DEV dan STAGING masing-masing 8 × 32 GB. STAGING memakai 4 DIMM per CPU (4 dari 8 kanal aktif). Kebutuhan 244 GB memakai 95,3%. Uji beban puncak sebelum membeli.</li>
         <li><strong>Disk:</strong> kapasitas tampil setelah RAID, sebelum format. Cadangan snapshot untuk retensi singkat. Simpan backup di luar host.</li>
         <li><strong>GPU:</strong> pilih berdasarkan kebutuhan beban dan validasi kompatibilitas.</li>
         <li><strong>Windows:</strong> BOM memakai skenario lisensi per core fisik. Konfirmasi dengan vendor.</li>
@@ -253,7 +253,7 @@
   <div class="bar dialog-head"><h2 id="prices-title">Dasar estimasi harga</h2><button class="quiet" type="button" data-close aria-label="Tutup dasar harga"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div class="dialog-body" id="price-basis"></div>
 </dialog>
-<script src="dsd.js?v=7"></script>
+<script src="dsd.js?v=8"></script>
 <script src="price.js"></script>
 <dialog id="rfq" aria-labelledby="rfq-title">
   <div class="bar dialog-head"><h2 id="rfq-title">Salin RFQ</h2><button class="quiet" type="button" data-close aria-label="Tutup RFQ"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
@@ -351,12 +351,13 @@
     showParams(saved?.p ?? p);
     p = readParams();
     // Migrate only unedited rows AND known former defaults, not personal scenarios.
-    const prevCpu = {...DEFAULTS, dev:{...DEFAULTS.dev,ratio:4}};
+    const prevRam = {...DEFAULTS, stg:{...DEFAULTS.stg,dimms:'8x16'}};
+    const prevCpu = {...prevRam, dev:{...prevRam.dev,ratio:4}};
     const prev = {...prevCpu, storageGrowth:20, snap:20, fill:80, dev:{...prevCpu.dev,driveTB:1.92}, stg:{...prevCpu.stg,driveTB:1.6,iface:'SAS'}};
     const prevDell = {...prev, brand:'dell', dev:{...prev.dev,dimms:'auto'}, stg:{...prev.stg,dimms:'auto',ramMax:90}};
     const same = (a,b) => Object.keys(b).every(k => typeof b[k] === 'object' ? same(a[k],b[k]) : a[k] === b[k]);
     const migrateParams = saved?.p && valid && (migrateRows || JSON.stringify(saved.rows) === JSON.stringify(DSD)) &&
-      (same(p,prevCpu) || same(p,prev) || (Object.hasOwn(saved.p,'ramMax') && same(p,prevDell)));
+      (same(p,prevRam) || same(p,prevCpu) || same(p,prev) || (Object.hasOwn(saved.p,'ramMax') && same(p,prevDell)));
     if (migrateParams) { p = structuredClone(DEFAULTS); showParams(p); }
     if (migrateRows || migrateParams) persist();
   } catch { showParams(p); }

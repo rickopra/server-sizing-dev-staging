@@ -94,7 +94,7 @@ const FORMAT_FACTOR = 0.93; // Planning allowance for metadata/format; units sta
 const DEFAULTS = {
   growth: 20, hostRam: 8, reserveCores: 2, storageGrowth: 10, snap: 5, fill: 85, nic: '25', brand: 'lenovo',
   dev: { ramMax: 90, dimms: '8x32', ratio: 2.5, raid: '10', cls: 'RI', driveTB: 0.96, iface: 'SATA', gpu: 'none' },
-  stg: { ramMax: 96, dimms: '8x16', ratio: 2, raid: '10', cls: 'MU', driveTB: 0.96, iface: 'SATA', gpu: 'none' },
+  stg: { ramMax: 96, dimms: '4x32', ratio: 2, raid: '10', cls: 'MU', driveTB: 0.96, iface: 'SATA', gpu: 'none' },
 };
 
 function totals(rows, env) {
