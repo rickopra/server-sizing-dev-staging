@@ -253,7 +253,7 @@
   <div class="bar dialog-head"><h2 id="prices-title">Dasar estimasi harga</h2><button class="quiet" type="button" data-close aria-label="Tutup dasar harga"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div class="dialog-body" id="price-basis"></div>
 </dialog>
-<script src="dsd.js?v=4"></script>
+<script src="dsd.js?v=5"></script>
 <script src="price.js"></script>
 <dialog id="rfq" aria-labelledby="rfq-title">
   <div class="bar dialog-head"><h2 id="rfq-title">Salin RFQ</h2><button class="quiet" type="button" data-close aria-label="Tutup RFQ"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
@@ -276,13 +276,14 @@
   const limits = [256,2048,20000];
   const globalFields = [
     ['brand','Platform',{dell:'Dell PowerEdge R760',hpe:'HPE ProLiant DL380 Gen11',lenovo:'Lenovo ThinkSystem SR650 V3'}],
-    ['growth','Cadangan pertumbuhan (%)',[0,200]], ['ramMax','Batas komitmen RAM (%)',[50,100]],
+    ['growth','Cadangan pertumbuhan (%)',[0,200]],
     ['hostRam','Cadangan RAM host (GB)',[0,64]], ['reserveCores','Cadangan core host',[0,8]],
     ['snap','Cadangan snapshot (%)',[0,200]], ['fill','Batas isi datastore (%)',[50,95]],
     ['nic','Jaringan data',{'25':'10/25GbE SFP28','10':'10GbE SFP+'}],
   ];
   const envFields = [
     ['dimms','DIMM per CPU (Lenovo)',{auto:'Otomatis · semua kanal',...Object.fromEntries(Object.entries(LENOVO_DIMMS).map(([k,[n,g]]) => [k,`${n} × ${g} GB`]))}],
+    ['ramMax','Batas komitmen RAM (%)',[50,100]],
     ['ratio','vCPU per thread',[1,10]], ['raid','RAID',{'10':'RAID 10','5':'RAID 5','6':'RAID 6'}],
     ['cls','Kelas SSD',{RI:'Read-intensive',MU:'Mixed-use'}], ['driveTB','Kapasitas per SSD',{}],
     ['iface','Antarmuka SSD',{SATA:'SATA',SAS:'SAS',NVMe:'NVMe'}],
@@ -320,7 +321,7 @@
       for (const [k] of fields) {
         if (k === 'driveTB') continue;
         const el = $(`${e}-${k}`);
-        el.value = values?.[k] ?? '';
+        el.value = values?.[k] ?? (k === 'ramMax' ? data.ramMax ?? '' : '');
         if (!el.value || !el.validity.valid) el.value = k === 'dimms' ? 'auto' : (e === 'p' ? DEFAULTS : DEFAULTS[e])[k];
       }
       if (e !== 'p') driveSizes(e,values?.driveTB);
@@ -345,11 +346,17 @@
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     const valid = validRows(saved?.rows);
-    const migrate = valid && await isOldBaseline(saved.rows).catch(() => false);
-    if (valid && !migrate) rows = saved.rows;
+    const migrateRows = valid && await isOldBaseline(saved.rows).catch(() => false);
+    if (valid && !migrateRows) rows = saved.rows;
     showParams(saved?.p ?? p);
     p = readParams();
-    if (migrate) persist();
+    // Migrate only unedited rows AND the former Dell defaults, not personal scenarios.
+    const prev = {...DEFAULTS, brand:'dell', dev:{...DEFAULTS.dev,dimms:'auto'}, stg:{...DEFAULTS.stg,dimms:'auto',ramMax:90}};
+    const same = (a,b) => Object.keys(b).every(k => typeof b[k] === 'object' ? same(a[k],b[k]) : a[k] === b[k]);
+    const migrateParams = saved?.p && Object.hasOwn(saved.p,'ramMax') && valid &&
+      (migrateRows || JSON.stringify(saved.rows) === JSON.stringify(DSD)) && same(p,prev);
+    if (migrateParams) { p = structuredClone(DEFAULTS); showParams(p); }
+    if (migrateRows || migrateParams) persist();
   } catch { showParams(p); }
   const labels = {Purpose:'Penempatan',Platform:'Platform',Alternative:'Alternatif OEM',CPU:'CPU','CPU total':'Total CPU',Memory:'RAM',Boot:'Boot','Chassis bays':'Bay chassis','VM data drives':'SSD data VM',RAID:'RAID','RAID controller':'Controller RAID','Network (data)':'Jaringan data','Network (other)':'Jaringan tambahan',Management:'Manajemen',GPU:'GPU',Power:'PSU',Security:'Keamanan',Rack:'Rak',Warranty:'Garansi',Software:'Software',Lifecycle:'Siklus produk'};
   const lines = (r,e) => bom(r,p[e],p,e).map(([k,v]) => [k,k === 'Alternative' ? v.split(' with the same BOM')[0] + ' (equivalent, confirm OEM-specific parts)' : v]);

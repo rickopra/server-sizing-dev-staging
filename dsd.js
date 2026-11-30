@@ -49,7 +49,7 @@ const CPUS = [
 const DIMM_GB = [16, 32, 64];
 // SR650 V3 standard independent mode, identical population per CPU. See README.
 // ponytail: compare validated homogeneous layouts, not all OEM combinations or prices.
-const LENOVO_DIMMS = { '6x32': [6, 32, 6], '12x16': [12, 16, 8], '8x16': [8, 16, 8], '4x32': [4, 32, 4] };
+const LENOVO_DIMMS = { '6x32': [6, 32, 6], '12x16': [12, 16, 8], '8x16': [8, 16, 8], '4x32': [4, 32, 4], '8x32': [8, 32, 8] };
 const DRIVE_TB = { RI: [1.92, 3.84, 7.68], MU: [1.6, 3.2, 6.4] }; // RI = read-intensive ~1 DWPD, MU = mixed-use ~3 DWPD
 const GPUS = {
   none: null,
@@ -88,9 +88,9 @@ const ALT = { dell: 'HPE DL380 Gen11 or Lenovo SR650 V3', hpe: 'Dell R760 or Len
 const FORMAT_FACTOR = 0.93; // vendor TB (10^12) to usable TiB-ish after RAID metadata and filesystem.
 
 const DEFAULTS = {
-  growth: 20, hostRam: 8, ramMax: 90, reserveCores: 2, snap: 20, fill: 80, nic: '25', brand: 'dell',
-  dev: { ratio: 4, raid: '10', cls: 'RI', driveTB: 1.92, iface: 'SATA', gpu: 'none' },
-  stg: { ratio: 2, raid: '10', cls: 'MU', driveTB: 1.6, iface: 'SAS', gpu: 'none' },
+  growth: 20, hostRam: 8, reserveCores: 2, snap: 20, fill: 80, nic: '25', brand: 'lenovo',
+  dev: { ramMax: 90, dimms: '8x32', ratio: 4, raid: '10', cls: 'RI', driveTB: 1.92, iface: 'SATA', gpu: 'none' },
+  stg: { ramMax: 96, dimms: '8x16', ratio: 2, raid: '10', cls: 'MU', driveTB: 1.6, iface: 'SAS', gpu: 'none' },
 };
 
 function totals(rows, env) {
@@ -133,11 +133,11 @@ function sizeEnv(t, p, e) {
     if (!layout) return { error: 'Selected DIMM layout has not been validated for this server.' };
     const [perSocket, size, activeChannels] = layout;
     const n = perSocket * cpu.sockets, gb = n * size;
-    if (gb * p.ramMax / 100 < ramNeed) {
-      return { error: `RAM: ${ramNeed} GB required; ${gb} GB installed allows ${(gb * p.ramMax / 100).toFixed(1)} GB at ${p.ramMax}%. Pick more RAM or review the utilization limit.` };
+    if (gb * e.ramMax / 100 < ramNeed) {
+      return { error: `RAM: ${ramNeed} GB required; ${gb} GB installed allows ${(gb * e.ramMax / 100).toFixed(1)} GB at ${e.ramMax}%. Pick more RAM or review the utilization limit.` };
     }
     mem = { n, size, gb, dpc: Math.ceil(perSocket / activeChannels), channels: activeChannels * cpu.sockets, part: size === 16 ? '4X77A88087' : '4X77A88051' };
-  } else mem = pickMem(ramNeed, cpu.sockets, p.ramMax);
+  } else mem = pickMem(ramNeed, cpu.sockets, e.ramMax);
   if (!mem) return { error: `Needs ${ramNeed} GB RAM, above ${cpu.sockets * 16 * 64} GB for this CPU count.` };
   const ssdNeed = Math.ceil((t.ssd * g * (1 + p.snap / 100)) / (p.fill / 100));
   const st = drivesFor(ssdNeed, e.raid, e.driveTB);
