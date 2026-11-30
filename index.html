@@ -257,7 +257,7 @@
   <div class="dialog-body"><label for="rfq-text">Teks RFQ · salin dengan Ctrl+C atau menu Salin<textarea id="rfq-text" readonly></textarea></label></div>
 </dialog>
 <script>
-(() => {
+(async () => {
   const $ = id => document.getElementById(id);
   if (typeof DSD === 'undefined' || typeof size !== 'function' || typeof estimatePrice !== 'function') {
     $('rows').innerHTML = '<li class="empty error">Kalkulator gagal dimuat. Muat ulang halaman.</li>';
@@ -325,11 +325,22 @@
     }));
     return {...values('p',globalFields),...Object.fromEntries(ENVS.map(([e]) => [e,values(e,envFields)]))};
   }
+  // Match whole former defaults, never totals: edited rows must not be overwritten.
+  async function isOldBaseline(list) {
+    if (!globalThis.crypto?.subtle || ![3,25].includes(list.length)) return false;
+    const bytes = new TextEncoder().encode(JSON.stringify(list));
+    const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))));
+    return hash === 'hCfZq83Ma11oh4GT+stP8t0nCdCg0kfhrjhhhhHq33M=' || // ed44397 DSD
+      hash === 'RtL7hLGt/wa5cNO9gAeLgIoLt8Q+T4LBxkju6xuAoyg='; // 95046ec examples
+  }
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (validRows(saved?.rows)) rows = saved.rows;
+    const valid = validRows(saved?.rows);
+    const migrate = valid && await isOldBaseline(saved.rows).catch(() => false);
+    if (valid && !migrate) rows = saved.rows;
     showParams(saved?.p ?? p);
     p = readParams();
+    if (migrate) persist();
   } catch { showParams(p); }
   const labels = {Purpose:'Penempatan',Platform:'Platform',Alternative:'Alternatif OEM',CPU:'CPU','CPU total':'Total CPU',Memory:'RAM',Boot:'Boot','Chassis bays':'Bay chassis','VM data drives':'SSD data VM',RAID:'RAID','RAID controller':'Controller RAID','Network (data)':'Jaringan data','Network (other)':'Jaringan tambahan',Management:'Manajemen',GPU:'GPU',Power:'PSU',Security:'Keamanan',Rack:'Rak',Warranty:'Garansi',Software:'Software',Lifecycle:'Siklus produk'};
   const lines = (r,e) => bom(r,p[e],p,e).map(([k,v]) => [k,k === 'Alternative' ? v.split(' with the same BOM')[0] + ' (equivalent, confirm OEM-specific parts)' : v]);
