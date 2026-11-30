@@ -93,7 +93,7 @@ const FORMAT_FACTOR = 0.93; // Planning allowance for metadata/format; units sta
 
 const DEFAULTS = {
   growth: 20, hostRam: 8, reserveCores: 2, storageGrowth: 10, snap: 5, fill: 85, nic: '25', brand: 'lenovo',
-  dev: { ramMax: 90, dimms: '8x32', ratio: 4, raid: '10', cls: 'RI', driveTB: 0.96, iface: 'SATA', gpu: 'none' },
+  dev: { ramMax: 90, dimms: '8x32', ratio: 2.5, raid: '10', cls: 'RI', driveTB: 0.96, iface: 'SATA', gpu: 'none' },
   stg: { ramMax: 96, dimms: '8x16', ratio: 2, raid: '10', cls: 'MU', driveTB: 0.96, iface: 'SATA', gpu: 'none' },
 };
 
@@ -173,7 +173,7 @@ function bom(r, e, p, env) {
     ['Purpose', env === 'dev' ? 'DEV hypervisor host (Proxmox VE), physically separate from STAGING' : 'STAGING hypervisor host (Proxmox VE), physically separate from DEV'],
     ['Platform', P.model],
     ['Alternative', ALT[p.brand] + ' with equivalent capacity and SSD endurance'],
-    ['CPU', `${c.sockets} x ${c.sku} (${c.cores} cores / ${c.cores * 2} threads each, ${c.ghz} GHz, ${c.tdp} W, ${c.mem})${c.sockets === 1 ? '; second socket empty, upgrade path' : ''}`],
+    ['CPU', `${c.sockets} x ${c.sku} (${c.cores} cores / ${c.cores * 2} threads each, ${c.ghz} GHz, ${c.tdp} W, ${c.mem})${c.sockets === 1 ? '; second socket empty, upgrade path' : ''}${p.brand === 'lenovo' && c.sku === 'Intel Xeon Silver 4514Y' ? '. Lenovo option kit P/N 4XG7A91454.' : ''}`],
     ['CPU total', `${r.physCores} cores / ${r.physCores * 2} threads (need ${r.cores} cores / ${r.threads} threads)`],
     ['Memory', `${r.mem.n} x ${r.mem.size} GB DDR5 RDIMM ECC = ${r.mem.gb} GB; ${r.mem.n / c.sockets} DIMMs per CPU, ${r.mem.channels / c.sockets}/8 channels active per CPU, up to ${r.mem.dpc} DIMMs per channel.${r.mem.part ? ` Quote Lenovo P/N ${r.mem.part} or validated equivalent.` : ''} VM allocation ${r.t.ram} GB; ${r.ramNeed} GB with reserves (${r.ramUse}% of installed RAM).${r.ramNeed > r.mem.gb * .9 ? ' Tight RAM margin; confirm peak usage before purchase.' : ''}`],
     ['Boot', P.boot + ' (hypervisor OS only)'],
