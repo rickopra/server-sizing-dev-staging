@@ -237,7 +237,7 @@
       <ul class="small">
         <li><strong>CPU:</strong> vCPU setelah cadangan pertumbuhan dibagi rasio vCPU per thread, lalu ditambah cadangan host. Dua thread SMT bukan dua core fisik. Rasio DEV 4:1 dan STAGING 2:1 adalah asumsi simulasi, bukan patokan VMware. Uji dengan beban puncak.</li>
         <li><strong>RAM:</strong> kebutuhan VM + pertumbuhan + cadangan hypervisor. Untuk simulasi STAGING Lenovo 256 GB, pilih 8 × 16 GB per CPU dan batas RAM 96%. Kebutuhan 244 GB memakai 95,3%. Uji beban puncak sebelum membeli.</li>
-        <li><strong>Disk:</strong> kebutuhan VM + pertumbuhan + snapshot, disesuaikan dengan batas isi datastore dan RAID. Kapasitas tampil setelah RAID, sebelum format. Simpan backup di luar host.</li>
+        <li><strong>Disk:</strong> kapasitas tampil setelah RAID, sebelum format. Cadangan snapshot untuk retensi singkat. Simpan backup di luar host.</li>
         <li><strong>GPU:</strong> pilih berdasarkan kebutuhan beban dan validasi kompatibilitas.</li>
         <li><strong>Windows:</strong> BOM memakai skenario lisensi per core fisik. Konfirmasi dengan vendor.</li>
         <li><strong>Acuan:</strong> Intel ARK dan dokumentasi OEM; VMware (Mark Achtemichuk, 4 Juni 2025); Proxmox VE. Vendor perlu konfirmasi stok dan kompatibilitas konfigurasi.</li>
@@ -253,7 +253,7 @@
   <div class="bar dialog-head"><h2 id="prices-title">Dasar estimasi harga</h2><button class="quiet" type="button" data-close aria-label="Tutup dasar harga"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div class="dialog-body" id="price-basis"></div>
 </dialog>
-<script src="dsd.js?v=5"></script>
+<script src="dsd.js?v=6"></script>
 <script src="price.js"></script>
 <dialog id="rfq" aria-labelledby="rfq-title">
   <div class="bar dialog-head"><h2 id="rfq-title">Salin RFQ</h2><button class="quiet" type="button" data-close aria-label="Tutup RFQ"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
@@ -276,9 +276,9 @@
   const limits = [256,2048,20000];
   const globalFields = [
     ['brand','Platform',{dell:'Dell PowerEdge R760',hpe:'HPE ProLiant DL380 Gen11',lenovo:'Lenovo ThinkSystem SR650 V3'}],
-    ['growth','Cadangan pertumbuhan (%)',[0,200]],
+    ['growth','Pertumbuhan CPU/RAM (%)',[0,200]],
     ['hostRam','Cadangan RAM host (GB)',[0,64]], ['reserveCores','Cadangan core host',[0,8]],
-    ['snap','Cadangan snapshot (%)',[0,200]], ['fill','Batas isi datastore (%)',[50,95]],
+    ['storageGrowth','Pertumbuhan disk (%)',[0,200]], ['snap','Cadangan snapshot (%)',[0,200]], ['fill','Batas isi datastore (%)',[50,95]],
     ['nic','Jaringan data',{'25':'10/25GbE SFP28','10':'10GbE SFP+'}],
   ];
   const envFields = [
@@ -308,7 +308,7 @@
   const validRows = list => Array.isArray(list) && list.every(r => r && typeof r.name === 'string' &&
     ENVS.every(([e]) => Array.isArray(r[e]) && r[e].length === 3 && r[e].every((n,i) => Number.isFinite(n) && n >= 0 && n <= limits[i])));
   function driveSizes(env,selected) {
-    const el = $(`${env}-driveTB`), sizes = DRIVE_TB[$(`${env}-cls`).value];
+    const el = $(`${env}-driveTB`), sizes = driveSizesFor($('p-brand').value,$(`${env}-cls`).value,$(`${env}-iface`).value);
     el.innerHTML = sizes.map(v => opt(v,`${fmt(v)} TB`)).join('');
     el.value = String(sizes.includes(Number(selected)) ? selected : sizes[0]);
   }
@@ -321,7 +321,7 @@
       for (const [k] of fields) {
         if (k === 'driveTB') continue;
         const el = $(`${e}-${k}`);
-        el.value = values?.[k] ?? (k === 'ramMax' ? data.ramMax ?? '' : '');
+        el.value = values?.[k] ?? (k === 'ramMax' ? data.ramMax : k === 'storageGrowth' ? data.growth : '') ?? '';
         if (!el.value || !el.validity.valid) el.value = k === 'dimms' ? 'auto' : (e === 'p' ? DEFAULTS : DEFAULTS[e])[k];
       }
       if (e !== 'p') driveSizes(e,values?.driveTB);
@@ -350,16 +350,18 @@
     if (valid && !migrateRows) rows = saved.rows;
     showParams(saved?.p ?? p);
     p = readParams();
-    // Migrate only unedited rows AND the former Dell defaults, not personal scenarios.
-    const prev = {...DEFAULTS, brand:'dell', dev:{...DEFAULTS.dev,dimms:'auto'}, stg:{...DEFAULTS.stg,dimms:'auto',ramMax:90}};
+    // Migrate only unedited rows AND known former defaults, not personal scenarios.
+    const prev = {...DEFAULTS, storageGrowth:20, snap:20, fill:80, dev:{...DEFAULTS.dev,driveTB:1.92}, stg:{...DEFAULTS.stg,driveTB:1.6,iface:'SAS'}};
+    const prevDell = {...prev, brand:'dell', dev:{...prev.dev,dimms:'auto'}, stg:{...prev.stg,dimms:'auto',ramMax:90}};
     const same = (a,b) => Object.keys(b).every(k => typeof b[k] === 'object' ? same(a[k],b[k]) : a[k] === b[k]);
-    const migrateParams = saved?.p && Object.hasOwn(saved.p,'ramMax') && valid &&
-      (migrateRows || JSON.stringify(saved.rows) === JSON.stringify(DSD)) && same(p,prev);
+    const migrateParams = saved?.p && valid && (migrateRows || JSON.stringify(saved.rows) === JSON.stringify(DSD)) &&
+      (same(p,prev) || (Object.hasOwn(saved.p,'ramMax') && same(p,prevDell)));
     if (migrateParams) { p = structuredClone(DEFAULTS); showParams(p); }
     if (migrateRows || migrateParams) persist();
   } catch { showParams(p); }
   const labels = {Purpose:'Penempatan',Platform:'Platform',Alternative:'Alternatif OEM',CPU:'CPU','CPU total':'Total CPU',Memory:'RAM',Boot:'Boot','Chassis bays':'Bay chassis','VM data drives':'SSD data VM',RAID:'RAID','RAID controller':'Controller RAID','Network (data)':'Jaringan data','Network (other)':'Jaringan tambahan',Management:'Manajemen',GPU:'GPU',Power:'PSU',Security:'Keamanan',Rack:'Rak',Warranty:'Garansi',Software:'Software',Lifecycle:'Siklus produk'};
-  const lines = (r,e) => bom(r,p[e],p,e).map(([k,v]) => [k,k === 'Alternative' ? v.split(' with the same BOM')[0] + ' (equivalent, confirm OEM-specific parts)' : v]);
+  const lines = (r,e) => bom(r,p[e],p,e);
+  labels['Storage sizing'] = 'Cadangan disk';
   const tableRows = spec => spec.map(([k,v]) => `<tr><th scope="row">${labels[k] ?? k}</th><td lang="en">${esc(v)}</td></tr>`).join('');
   const hasLoad = t => Boolean(t.vcpu || t.ram || t.ssd);
   const demand = ({vcpu,ram,ssd}) => `<strong>${fmt(vcpu)} vCPU</strong> · ${fmt(ram)} GB RAM · ${fmt(ssd)} GB disk`;
@@ -386,7 +388,7 @@
       box.innerHTML = `<p class="model">${esc(model)}</p><dl class="metrics">
         <div><dt>Core / thread</dt><dd>${fmt(r.physCores)} / ${fmt(2*r.physCores)}</dd></div>
         <div><dt>RAM fisik</dt><dd>${fmt(r.mem.gb)} GB<small>VM: ${fmt(t.ram)} GB</small></dd></div>
-        <div><dt>Disk RAID ${p[e].raid}</dt><dd>${fmt(r.st.usableTB)} TB</dd></div></dl>
+        <div><dt>Disk RAID ${p[e].raid}</dt><dd>${fmt(r.st.usableTB)} TB<small>Sebelum format</small></dd></div></dl>
         <p class="small muted">${r.cpu.sockets} × ${esc(r.cpu.sku)} · ${r.st.n} × ${fmt(p[e].driveTB)} TB ${p[e].iface}</p>
         ${r.ramNeed > r.mem.gb * .9 ? `<p class="small error">RAM ketat: ${fmt(r.ramNeed)}/${fmt(r.mem.gb)} GB (${fmt(r.ramUse)}%)</p>` : ''}
         <div class="lane-foot"><p class="price">${range(estimate)}${estimate ? ' <span class="estimate">estimasi</span>' : ''}</p>
@@ -492,13 +494,13 @@
   });
   $('params').addEventListener('input',ev => {
     if (ev.target.id === 'p-brand') showDIMMFields();
-    for (const [e] of ENVS) if (ev.target.id === `${e}-cls`) driveSizes(e,$(`${e}-driveTB`).value);
+    for (const [e] of ENVS) if (['p-brand',`${e}-cls`,`${e}-iface`].includes(ev.target.id)) driveSizes(e,$(`${e}-driveTB`).value);
   });
   $('params').addEventListener('submit',ev => {
     ev.preventDefault(); p = readParams(); persist(); renderResults(); $('settings').close(); feedback('Asumsi diterapkan.',true);
   });
   $('copy').addEventListener('click',async () => {
-    const text = ['Draft RFQ: 2 server rack terpisah, DEV dan STAGING',...ENVS.flatMap(([e,l]) => ['',`${l} (1 unit)`,...lines(result[e],e).map(([k,v]) => `${k}: ${v}`)]),'','Mohon kirim penawaran per unit dengan part number OEM, validasi kompatibilitas, kapasitas setelah RAID dan format, status stok di Indonesia dan estimasi waktu kirim, harga IDR sebelum/sesudah PPN, masa berlaku penawaran, dan garansi. Utamakan stok siap kirim. Alternatif OEM setara boleh diajukan dengan BOM terpisah. Pisahkan harga lisensi dan jasa dari perangkat keras. Jika ada GPU, validasi kit, pendinginan, dan daya.'].join('\n');
+    const text = ['Draft RFQ: 2 server rack terpisah, DEV dan STAGING',...ENVS.flatMap(([e,l]) => ['',`${l} (1 unit)`,...lines(result[e],e).map(([k,v]) => `${k}: ${v}`)]),'','Mohon kirim penawaran per unit dengan part number OEM, validasi kompatibilitas, kapasitas setelah RAID dan format, status stok di Indonesia dan estimasi waktu kirim, harga IDR sebelum/sesudah PPN, masa berlaku penawaran, dan garansi. Validasi IOPS, latensi, dan endurance SSD sesuai pola tulis VM. Utamakan stok siap kirim. Alternatif OEM setara boleh diajukan dengan BOM terpisah. Pisahkan harga lisensi dan jasa dari perangkat keras. Jika ada GPU, validasi kit, pendinginan, dan daya.'].join('\n');
     try { await navigator.clipboard.writeText(text); feedback('RFQ disalin, tanpa estimasi harga.'); }
     catch {
       $('rfq-text').value = text;

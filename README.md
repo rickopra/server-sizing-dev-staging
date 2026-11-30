@@ -32,6 +32,17 @@ STAGING 256 GB tidak lolos batas 90%; baseline memakai pengecualian 96% tanpa me
 
 [Lenovo: aturan dan opsi RDIMM](https://lenovopress.lenovo.com/lp1601-thinksystem-sr650-v3-server#memory-options) (Xeon Silver 4510 mendukung 16 GB `4X77A88087` dan 32 GB `4X77A88051`) · [Lenovo: urutan slot independent mode](https://pubs.lenovo.com/sr650-v3/memory_module_installation_order_independent). 7 atau 14 DIMM per CPU tidak didukung. Opsi manual tidak diterapkan ke Dell/HPE; estimasi Dell lama tidak dipakai untuk Lenovo.
 
+## Storage data VM
+
+| Server | Alokasi DSD | Target minimum setelah format | SSD enterprise, RAID 10 | Setelah RAID, sebelum format |
+|---|---:|---:|---|---:|
+| DEV | 1.280 GB | 1.740 GB | 4 × 960 GB SATA RI (`4XB7B09968`) | 1,92 TB |
+| STAGING | 1.560 GB | 2.120 GB | 6 × 960 GB SATA MU (`4XB7B09973`) | 2,88 TB |
+
+Asumsi anggaran kapasitas: +10% pertumbuhan disk, +5% snapshot atas volume setelah pertumbuhan, batas isi datastore 85%, dan 7% allowance format/metadata. Ini asumsi perencanaan, bukan batas teknis SSD atau hasil ukur. Skenario DEV mengisi sekitar 83% kapasitas setelah allowance format; jika proyeksi bertambah atau snapshot lebih lama, hitung ulang lewat **Asumsi sizing**. Backup tetap di luar host. Boot hypervisor tetap terpisah menggunakan RAID 1.
+
+[Lenovo: SSD SATA 2,5 inci](https://lenovopress.lenovo.com/lp1601-thinksystem-sr650-v3-server#table-25-inch-hot-swap-6-gb-sata-ssds) · [Lenovo: controller RAID 940-8i](https://lenovopress.lenovo.com/lp1601-thinksystem-sr650-v3-server#controllers-for-internal-storage). Vendor perlu konfirmasi backplane, kapasitas setelah format, IOPS, latensi, endurance, stok, dan harga. Untuk STAGING, minta juga harga pembanding 4 × 1,6 TB SAS MU (3,20 TB setelah RAID 10). Enam SSD SATA tidak otomatis lebih murah atau setara performanya.
+
 ## Jalankan lokal
 
 Dari folder repo:

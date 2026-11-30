@@ -51,6 +51,10 @@ const DIMM_GB = [16, 32, 64];
 // ponytail: compare validated homogeneous layouts, not all OEM combinations or prices.
 const LENOVO_DIMMS = { '6x32': [6, 32, 6], '12x16': [12, 16, 8], '8x16': [8, 16, 8], '4x32': [4, 32, 4], '8x32': [8, 32, 8] };
 const DRIVE_TB = { RI: [1.92, 3.84, 7.68], MU: [1.6, 3.2, 6.4] }; // RI = read-intensive ~1 DWPD, MU = mixed-use ~3 DWPD
+const LENOVO_SATA_960 = { RI: '4XB7B09968', MU: '4XB7B09973' };
+function driveSizesFor(brand, cls, iface) {
+  return brand === 'lenovo' && iface === 'SATA' ? [0.96, ...DRIVE_TB[cls]] : DRIVE_TB[cls];
+}
 const GPUS = {
   none: null,
   L4: { name: 'NVIDIA L4 24 GB (PCIe, 72 W, passive)', w: 72 },
@@ -85,12 +89,12 @@ const PLAT = {
   },
 };
 const ALT = { dell: 'HPE DL380 Gen11 or Lenovo SR650 V3', hpe: 'Dell R760 or Lenovo SR650 V3', lenovo: 'Dell R760 or HPE DL380 Gen11' };
-const FORMAT_FACTOR = 0.93; // vendor TB (10^12) to usable TiB-ish after RAID metadata and filesystem.
+const FORMAT_FACTOR = 0.93; // Planning allowance for metadata/format; units stay decimal (1 TB = 1000 GB).
 
 const DEFAULTS = {
-  growth: 20, hostRam: 8, reserveCores: 2, snap: 20, fill: 80, nic: '25', brand: 'lenovo',
-  dev: { ramMax: 90, dimms: '8x32', ratio: 4, raid: '10', cls: 'RI', driveTB: 1.92, iface: 'SATA', gpu: 'none' },
-  stg: { ramMax: 96, dimms: '8x16', ratio: 2, raid: '10', cls: 'MU', driveTB: 1.6, iface: 'SAS', gpu: 'none' },
+  growth: 20, hostRam: 8, reserveCores: 2, storageGrowth: 10, snap: 5, fill: 85, nic: '25', brand: 'lenovo',
+  dev: { ramMax: 90, dimms: '8x32', ratio: 4, raid: '10', cls: 'RI', driveTB: 0.96, iface: 'SATA', gpu: 'none' },
+  stg: { ramMax: 96, dimms: '8x16', ratio: 2, raid: '10', cls: 'MU', driveTB: 0.96, iface: 'SATA', gpu: 'none' },
 };
 
 function totals(rows, env) {
@@ -139,7 +143,8 @@ function sizeEnv(t, p, e) {
     mem = { n, size, gb, dpc: Math.ceil(perSocket / activeChannels), channels: activeChannels * cpu.sockets, part: size === 16 ? '4X77A88087' : '4X77A88051' };
   } else mem = pickMem(ramNeed, cpu.sockets, e.ramMax);
   if (!mem) return { error: `Needs ${ramNeed} GB RAM, above ${cpu.sockets * 16 * 64} GB for this CPU count.` };
-  const ssdNeed = Math.ceil((t.ssd * g * (1 + p.snap / 100)) / (p.fill / 100));
+  if (!driveSizesFor(p.brand, e.cls, e.iface)?.includes(e.driveTB)) return { error: 'Selected SSD capacity is not available for this platform, drive class, and interface.' };
+  const ssdNeed = Math.ceil((t.ssd * (1 + (p.storageGrowth ?? p.growth) / 100) * (1 + p.snap / 100)) / (p.fill / 100));
   const st = drivesFor(ssdNeed, e.raid, e.driveTB);
   if (st.n > 24) return { error: `Needs ${st.n} drives, above a 24-bay chassis. Pick larger drives.` };
   const physCores = cpu.cores * cpu.sockets;
@@ -162,19 +167,21 @@ function bom(r, e, p, env) {
   const psu = P.psu.find(x => x >= w * 1.2) || P.psu[P.psu.length - 1];
   const raidName = { '10': 'RAID 10 (striped mirrors)', '5': 'RAID 5 (single parity)', '6': 'RAID 6 (dual parity)' }[e.raid];
   const cls = e.cls === 'RI' ? 'read-intensive (~1 DWPD)' : 'mixed-use (~3 DWPD)';
+  const ssdPart = p.brand === 'lenovo' && e.iface === 'SATA' && e.driveTB === 0.96 ? LENOVO_SATA_960[e.cls] : null;
   const winCores = Math.max(16, r.physCores);
   const rows = [
     ['Purpose', env === 'dev' ? 'DEV hypervisor host (Proxmox VE), physically separate from STAGING' : 'STAGING hypervisor host (Proxmox VE), physically separate from DEV'],
     ['Platform', P.model],
-    ['Alternative', ALT[p.brand] + ' with the same BOM'],
+    ['Alternative', ALT[p.brand] + ' with equivalent capacity and SSD endurance'],
     ['CPU', `${c.sockets} x ${c.sku} (${c.cores} cores / ${c.cores * 2} threads each, ${c.ghz} GHz, ${c.tdp} W, ${c.mem})${c.sockets === 1 ? '; second socket empty, upgrade path' : ''}`],
     ['CPU total', `${r.physCores} cores / ${r.physCores * 2} threads (need ${r.cores} cores / ${r.threads} threads)`],
     ['Memory', `${r.mem.n} x ${r.mem.size} GB DDR5 RDIMM ECC = ${r.mem.gb} GB; ${r.mem.n / c.sockets} DIMMs per CPU, ${r.mem.channels / c.sockets}/8 channels active per CPU, up to ${r.mem.dpc} DIMMs per channel.${r.mem.part ? ` Quote Lenovo P/N ${r.mem.part} or validated equivalent.` : ''} VM allocation ${r.t.ram} GB; ${r.ramNeed} GB with reserves (${r.ramUse}% of installed RAM).${r.ramNeed > r.mem.gb * .9 ? ' Tight RAM margin; confirm peak usage before purchase.' : ''}`],
     ['Boot', P.boot + ' (hypervisor OS only)'],
-    ['Chassis bays', `${r.bays} x 2.5in front bays (${r.st.n} populated, ${r.bays - r.st.n} free for growth)`],
-    ['VM data drives', `${r.st.n} x ${e.driveTB} TB enterprise ${e.iface} SSD, ${cls}, hot-plug`],
-    ['RAID', `${raidName}, usable ~${r.st.usableTB} TB raw-after-RAID (need ${(r.ssdNeed / 1000).toFixed(2)} TB)`],
-    ['RAID controller', P.raid[e.iface] + ', hardware RAID with cache protection'],
+    ['Chassis bays', `${r.bays} x 2.5in front bays (${r.st.n} populated, ${r.bays - r.st.n} free for growth)${ssdPart ? ', SAS/SATA hot-swap backplane' : ''}`],
+    ['VM data drives', `${r.st.n} x ${e.driveTB} TB enterprise ${e.iface} SSD, ${cls}, hot-plug.${ssdPart ? ` Quote Lenovo P/N ${ssdPart} or validated equivalent.` : ''}`],
+    ['RAID', `${raidName}, ${r.st.usableTB} TB after RAID, before formatting.`],
+    ['Storage sizing', `${r.t.ssd} GB VM allocation; +${p.storageGrowth ?? p.growth}% growth, +${p.snap}% snapshots, ${p.fill}% datastore fill limit. Minimum ${r.ssdNeed} GB after format; sizing assumes ${Math.round(100 * (1 - FORMAT_FACTOR))}% formatting allowance.`],
+    ['RAID controller', P.raid[e.iface] + (ssdPart ? ' (P/N 4Y37A09728)' : '') + ', hardware RAID with cache protection'],
     ['Network (data)', `1 x dual-port ${p.nic === '25' ? '10/25GbE SFP28' : '10GbE SFP+'} adapter (OCP 3.0 or PCIe, e.g. ${p.nic === '25' ? 'Broadcom 57414 / Intel E810-XXV' : 'Broadcom 57412 / Intel X710'}) + optics or DAC to match switch`],
     ['Network (other)', '2 x 1GbE RJ45 (LOM or adapter) for management/backup VLAN'],
     ['Management', P.bmc],
@@ -193,7 +200,7 @@ function size(rows, p) {
   return { dev: sizeEnv(totals(rows, 'dev'), p, p.dev), stg: sizeEnv(totals(rows, 'stg'), p, p.stg) };
 }
 
-if (typeof module !== 'undefined') module.exports = { DSD, DSD_REFERENCE, CPUS, DRIVE_TB, GPUS, PLAT, LENOVO_DIMMS, bom, watts, DEFAULTS, totals, pickMem, drivesFor, sizeEnv, size };
+if (typeof module !== 'undefined') module.exports = { DSD, DSD_REFERENCE, CPUS, DRIVE_TB, driveSizesFor, GPUS, PLAT, LENOVO_DIMMS, bom, watts, DEFAULTS, totals, pickMem, drivesFor, sizeEnv, size };
 
 
 
