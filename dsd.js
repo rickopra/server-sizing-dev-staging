@@ -47,6 +47,9 @@ const CPUS = [
   { sockets: 2, sku: 'Intel Xeon Gold 6548Y+', cores: 32, ghz: '2.5 / 4.1', tdp: 250, mem: 'DDR5-5200' },
 ];
 const DIMM_GB = [16, 32, 64];
+// SR650 V3 standard independent mode, identical population per CPU. See README.
+// ponytail: compare validated homogeneous layouts, not all OEM combinations or prices.
+const LENOVO_DIMMS = { '6x32': [6, 32, 6], '12x16': [12, 16, 8], '8x16': [8, 16, 8], '4x32': [4, 32, 4] };
 const DRIVE_TB = { RI: [1.92, 3.84, 7.68], MU: [1.6, 3.2, 6.4] }; // RI = read-intensive ~1 DWPD, MU = mixed-use ~3 DWPD
 const GPUS = {
   none: null,
@@ -105,7 +108,7 @@ function pickMem(needGB, sockets, maxUse = 100) {
   for (const dpc of [1, 2]) {
     const n = 8 * sockets * dpc;
     const size = DIMM_GB.find(g => g * n * maxUse / 100 >= needGB);
-    if (size) return { n, size, gb: n * size, dpc };
+    if (size) return { n, size, gb: n * size, dpc, channels: 8 * sockets };
   }
   return null;
 }
@@ -124,7 +127,17 @@ function sizeEnv(t, p, e) {
   const cpu = CPUS.find(c => c.cores * c.sockets >= cores);
   if (!cpu) return { error: `Needs ${cores} physical cores, above the largest single-server rung (64 cores). Raise the overcommit ratio or split the workload.` };
   const ramNeed = Math.ceil(t.ram * g + p.hostRam);
-  const mem = pickMem(ramNeed, cpu.sockets, p.ramMax);
+  let mem;
+  if (e.dimms && e.dimms !== 'auto') {
+    const layout = p.brand === 'lenovo' && Object.hasOwn(LENOVO_DIMMS, e.dimms) && LENOVO_DIMMS[e.dimms];
+    if (!layout) return { error: 'Selected DIMM layout has not been validated for this server.' };
+    const [perSocket, size, activeChannels] = layout;
+    const n = perSocket * cpu.sockets, gb = n * size;
+    if (gb * p.ramMax / 100 < ramNeed) {
+      return { error: `RAM: ${ramNeed} GB required; ${gb} GB installed allows ${(gb * p.ramMax / 100).toFixed(1)} GB at ${p.ramMax}%. Pick more RAM or review the utilization limit.` };
+    }
+    mem = { n, size, gb, dpc: Math.ceil(perSocket / activeChannels), channels: activeChannels * cpu.sockets, part: size === 16 ? '4X77A88087' : '4X77A88051' };
+  } else mem = pickMem(ramNeed, cpu.sockets, p.ramMax);
   if (!mem) return { error: `Needs ${ramNeed} GB RAM, above ${cpu.sockets * 16 * 64} GB for this CPU count.` };
   const ssdNeed = Math.ceil((t.ssd * g * (1 + p.snap / 100)) / (p.fill / 100));
   const st = drivesFor(ssdNeed, e.raid, e.driveTB);
@@ -135,7 +148,7 @@ function sizeEnv(t, p, e) {
     t, threads, cores, cpu, physCores, ramNeed, mem, ssdNeed, st,
     bays: st.n <= 6 ? 8 : st.n <= 14 ? 16 : 24,
     effRatio: usableThreads > 0 ? +(t.vcpu / usableThreads).toFixed(2) : 0,
-    ramUse: Math.round((ramNeed / mem.gb) * 100),
+    ramUse: Math.round(ramNeed / mem.gb * 1000) / 10,
   };
 }
 
@@ -156,7 +169,7 @@ function bom(r, e, p, env) {
     ['Alternative', ALT[p.brand] + ' with the same BOM'],
     ['CPU', `${c.sockets} x ${c.sku} (${c.cores} cores / ${c.cores * 2} threads each, ${c.ghz} GHz, ${c.tdp} W, ${c.mem})${c.sockets === 1 ? '; second socket empty, upgrade path' : ''}`],
     ['CPU total', `${r.physCores} cores / ${r.physCores * 2} threads (need ${r.cores} cores / ${r.threads} threads)`],
-    ['Memory', `${r.mem.n} x ${r.mem.size} GB DDR5 RDIMM ECC = ${r.mem.gb} GB, ${r.mem.dpc} DIMM per channel, all ${8 * c.sockets} channels populated (need ${r.ramNeed} GB)`],
+    ['Memory', `${r.mem.n} x ${r.mem.size} GB DDR5 RDIMM ECC = ${r.mem.gb} GB; ${r.mem.n / c.sockets} DIMMs per CPU, ${r.mem.channels / c.sockets}/8 channels active per CPU, up to ${r.mem.dpc} DIMMs per channel.${r.mem.part ? ` Quote Lenovo P/N ${r.mem.part} or validated equivalent.` : ''} VM allocation ${r.t.ram} GB; ${r.ramNeed} GB with reserves (${r.ramUse}% of installed RAM).${r.ramNeed > r.mem.gb * .9 ? ' Tight RAM margin; confirm peak usage before purchase.' : ''}`],
     ['Boot', P.boot + ' (hypervisor OS only)'],
     ['Chassis bays', `${r.bays} x 2.5in front bays (${r.st.n} populated, ${r.bays - r.st.n} free for growth)`],
     ['VM data drives', `${r.st.n} x ${e.driveTB} TB enterprise ${e.iface} SSD, ${cls}, hot-plug`],
@@ -180,7 +193,7 @@ function size(rows, p) {
   return { dev: sizeEnv(totals(rows, 'dev'), p, p.dev), stg: sizeEnv(totals(rows, 'stg'), p, p.stg) };
 }
 
-if (typeof module !== 'undefined') module.exports = { DSD, DSD_REFERENCE, CPUS, DRIVE_TB, GPUS, PLAT, bom, watts, DEFAULTS, totals, pickMem, drivesFor, sizeEnv, size };
+if (typeof module !== 'undefined') module.exports = { DSD, DSD_REFERENCE, CPUS, DRIVE_TB, GPUS, PLAT, LENOVO_DIMMS, bom, watts, DEFAULTS, totals, pickMem, drivesFor, sizeEnv, size };
 
 
 

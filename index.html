@@ -81,6 +81,7 @@
   .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.3rem .65rem;margin:.5rem 0;font-variant-numeric:tabular-nums}
   .metrics dt{font-size:.75rem}
   .metrics dd{font-size:1.08rem;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+  .metrics dd small{display:block;font-size:.75rem;font-weight:400;color:var(--muted);line-height:1.4}
   .lane-foot{display:flex;align-items:center;justify-content:space-between;gap:0 .35rem;flex-wrap:wrap}
   .lane-foot button{padding-inline:.45rem}
   .price{font-size:.95rem;font-weight:700;font-variant-numeric:tabular-nums}
@@ -235,7 +236,7 @@
       <summary>Cara hitung dan catatan pengadaan</summary>
       <ul class="small">
         <li><strong>CPU:</strong> vCPU setelah cadangan pertumbuhan dibagi rasio vCPU per thread, lalu ditambah cadangan host. Dua thread SMT bukan dua core fisik. Rasio DEV 4:1 dan STAGING 2:1 adalah asumsi simulasi, bukan patokan VMware. Uji dengan beban puncak.</li>
-        <li><strong>RAM:</strong> kebutuhan VM + pertumbuhan + cadangan hypervisor. Tidak overcommit. RAM terpasang mengikuti opsi DIMM seimbang, bukan angka minimum.</li>
+        <li><strong>RAM:</strong> kebutuhan VM + pertumbuhan + cadangan hypervisor. Untuk simulasi STAGING Lenovo 256 GB, pilih 8 × 16 GB per CPU dan batas RAM 96%. Kebutuhan 244 GB memakai 95,3%. Uji beban puncak sebelum membeli.</li>
         <li><strong>Disk:</strong> kebutuhan VM + pertumbuhan + snapshot, disesuaikan dengan batas isi datastore dan RAID. Kapasitas tampil setelah RAID, sebelum format. Simpan backup di luar host.</li>
         <li><strong>GPU:</strong> pilih berdasarkan kebutuhan beban dan validasi kompatibilitas.</li>
         <li><strong>Windows:</strong> BOM memakai skenario lisensi per core fisik. Konfirmasi dengan vendor.</li>
@@ -252,7 +253,7 @@
   <div class="bar dialog-head"><h2 id="prices-title">Dasar estimasi harga</h2><button class="quiet" type="button" data-close aria-label="Tutup dasar harga"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div class="dialog-body" id="price-basis"></div>
 </dialog>
-<script src="dsd.js?v=3"></script>
+<script src="dsd.js?v=4"></script>
 <script src="price.js"></script>
 <dialog id="rfq" aria-labelledby="rfq-title">
   <div class="bar dialog-head"><h2 id="rfq-title">Salin RFQ</h2><button class="quiet" type="button" data-close aria-label="Tutup RFQ"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
@@ -261,7 +262,7 @@
 <script>
 (async () => {
   const $ = id => document.getElementById(id);
-  if (typeof DSD === 'undefined' || typeof DSD_REFERENCE === 'undefined' || typeof size !== 'function' || typeof estimatePrice !== 'function') {
+  if (typeof DSD === 'undefined' || typeof DSD_REFERENCE === 'undefined' || typeof LENOVO_DIMMS === 'undefined' || typeof size !== 'function' || typeof estimatePrice !== 'function') {
     $('rows').innerHTML = '<li class="empty error">Kalkulator gagal dimuat. Muat ulang halaman.</li>';
     $('grand-price').textContent = 'Tidak tersedia';
     return;
@@ -281,6 +282,7 @@
     ['nic','Jaringan data',{'25':'10/25GbE SFP28','10':'10GbE SFP+'}],
   ];
   const envFields = [
+    ['dimms','DIMM per CPU (Lenovo)',{auto:'Otomatis · semua kanal',...Object.fromEntries(Object.entries(LENOVO_DIMMS).map(([k,[n,g]]) => [k,`${n} × ${g} GB`]))}],
     ['ratio','vCPU per thread',[1,10]], ['raid','RAID',{'10':'RAID 10','5':'RAID 5','6':'RAID 6'}],
     ['cls','Kelas SSD',{RI:'Read-intensive',MU:'Mixed-use'}], ['driveTB','Kapasitas per SSD',{}],
     ['iface','Antarmuka SSD',{SATA:'SATA',SAS:'SAS',NVMe:'NVMe'}],
@@ -309,21 +311,26 @@
     el.innerHTML = sizes.map(v => opt(v,`${fmt(v)} TB`)).join('');
     el.value = String(sizes.includes(Number(selected)) ? selected : sizes[0]);
   }
+  function showDIMMFields() {
+    const active = $('p-brand').value === 'lenovo';
+    for (const [e] of ENVS) $(`${e}-dimms`).closest('label').hidden = $(`${e}-dimms`).disabled = !active;
+  }
   function showParams(data) {
     for (const [e,fields,values] of [['p',globalFields,data],...ENVS.map(([e]) => [e,envFields,data[e]])]) {
       for (const [k] of fields) {
         if (k === 'driveTB') continue;
         const el = $(`${e}-${k}`);
         el.value = values?.[k] ?? '';
-        if (!el.value || !el.validity.valid) el.value = (e === 'p' ? DEFAULTS : DEFAULTS[e])[k];
+        if (!el.value || !el.validity.valid) el.value = k === 'dimms' ? 'auto' : (e === 'p' ? DEFAULTS : DEFAULTS[e])[k];
       }
       if (e !== 'p') driveSizes(e,values?.driveTB);
     }
+    showDIMMFields();
   }
   function readParams() {
     const values = (e,fields) => Object.fromEntries(fields.map(([k,,rule]) => {
       const el = $(`${e}-${k}`);
-      return [k,Array.isArray(rule) || k === 'driveTB' ? Number(el.value) : el.value];
+      return [k,el.disabled && k === 'dimms' ? 'auto' : Array.isArray(rule) || k === 'driveTB' ? Number(el.value) : el.value];
     }));
     return {...values('p',globalFields),...Object.fromEntries(ENVS.map(([e]) => [e,values(e,envFields)]))};
   }
@@ -365,15 +372,16 @@
       const estimate = ready ? estimatePrice(r,p[e],p,e) : null;
       prices.push(estimate);
       if (!ready) {
-        box.innerHTML = !hasLoad(t) ? '<p class="small muted">Belum ada beban.</p>' : `<p class="small error">Di luar kapasitas katalog. <span lang="en">${esc(r.error)}</span></p>`;
+        box.innerHTML = !hasLoad(t) ? '<p class="small muted">Belum ada beban.</p>' : `<p class="small error" role="status"><span lang="en">${esc(r.error)}</span></p>`;
         continue;
       }
       const model = PLAT[p.brand].model.split(' (')[0];
       box.innerHTML = `<p class="model">${esc(model)}</p><dl class="metrics">
         <div><dt>Core / thread</dt><dd>${fmt(r.physCores)} / ${fmt(2*r.physCores)}</dd></div>
-        <div><dt>RAM</dt><dd>${fmt(r.mem.gb)} GB</dd></div>
+        <div><dt>RAM fisik</dt><dd>${fmt(r.mem.gb)} GB<small>VM: ${fmt(t.ram)} GB</small></dd></div>
         <div><dt>Disk RAID ${p[e].raid}</dt><dd>${fmt(r.st.usableTB)} TB</dd></div></dl>
         <p class="small muted">${r.cpu.sockets} × ${esc(r.cpu.sku)} · ${r.st.n} × ${fmt(p[e].driveTB)} TB ${p[e].iface}</p>
+        ${r.ramNeed > r.mem.gb * .9 ? `<p class="small error">RAM ketat: ${fmt(r.ramNeed)}/${fmt(r.mem.gb)} GB (${fmt(r.ramUse)}%)</p>` : ''}
         <div class="lane-foot"><p class="price">${range(estimate)}${estimate ? ' <span class="estimate">estimasi</span>' : ''}</p>
         <button class="quiet" type="button" data-spec="${e}" aria-label="Spesifikasi ${label}">${icon('file')}Spesifikasi</button></div>`;
       pages.push({label,model,estimate,spec:lines(r,e)});
@@ -476,6 +484,7 @@
     update('Data DSD dan asumsi awal dipulihkan.');
   });
   $('params').addEventListener('input',ev => {
+    if (ev.target.id === 'p-brand') showDIMMFields();
     for (const [e] of ENVS) if (ev.target.id === `${e}-cls`) driveSizes(e,$(`${e}-driveTB`).value);
   });
   $('params').addEventListener('submit',ev => {
