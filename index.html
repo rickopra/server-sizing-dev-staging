@@ -65,6 +65,7 @@
   #rows > li+li{border-top:1px solid var(--line)}
   .project-name{font-size:.875rem;font-weight:650;overflow-wrap:anywhere;line-height:1.25}
   .scan{font-size:.78rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .reference-status{grid-column:2/-1}
   .scan strong{color:var(--ink);font-weight:650}
   .edit{padding:0;justify-self:center}
   .mobile-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -140,6 +141,7 @@
     .proj-row{grid-template-columns:repeat(2,minmax(0,1fr)) 44px;gap:.15rem .5rem;padding:.35rem .65rem}
     .project-name{grid-column:1/3}
     .proj-row .scan{grid-row:2}
+    .reference-status{grid-column:1/-1}
     .edit{grid-column:3;grid-row:1/3}
     .mobile-label{position:static;clip-path:none;font-weight:650;color:var(--ink)}
     .lane+.lane{border-left:0;border-top:1px solid var(--line)}
@@ -250,7 +252,7 @@
   <div class="bar dialog-head"><h2 id="prices-title">Dasar estimasi harga</h2><button class="quiet" type="button" data-close aria-label="Tutup dasar harga"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div class="dialog-body" id="price-basis"></div>
 </dialog>
-<script src="dsd.js?v=2"></script>
+<script src="dsd.js?v=3"></script>
 <script src="price.js"></script>
 <dialog id="rfq" aria-labelledby="rfq-title">
   <div class="bar dialog-head"><h2 id="rfq-title">Salin RFQ</h2><button class="quiet" type="button" data-close aria-label="Tutup RFQ"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
@@ -259,7 +261,7 @@
 <script>
 (async () => {
   const $ = id => document.getElementById(id);
-  if (typeof DSD === 'undefined' || typeof size !== 'function' || typeof estimatePrice !== 'function') {
+  if (typeof DSD === 'undefined' || typeof DSD_REFERENCE === 'undefined' || typeof size !== 'function' || typeof estimatePrice !== 'function') {
     $('rows').innerHTML = '<li class="empty error">Kalkulator gagal dimuat. Muat ulang halaman.</li>';
     $('grand-price').textContent = 'Tidak tersedia';
     return;
@@ -392,13 +394,17 @@
   const matches = (row,q) => `${row.name} ${row.no ?? ''}`.toLocaleLowerCase('id').includes(q);
   function renderRows() {
     const q = query(), found = rows.map((r,i) => [r,i]).filter(([r]) => matches(r,q));
-    $('rows').innerHTML = found.map(([r,i]) => {
+    const reference = DSD_REFERENCE.filter(r => matches(r,q));
+    const editable = found.map(([r,i]) => {
       const name = r.name;
       return `<li><div class="proj-row"><span class="project-name">${esc(name)}</span>
         ${ENVS.map(([e,l]) => { const [vcpu,ram,ssd] = r[e]; return `<span class="scan"><span class="mobile-label">${l} </span>${demand({vcpu,ram,ssd})}</span>`; }).join('')}
         <button class="quiet edit" type="button" data-edit="${i}" aria-label="Edit ${esc(name)}" title="Edit">${icon('edit')}</button></div></li>`;
-    }).join('') || `<li class="empty">${rows.length ? 'Tidak ada hasil.' : 'Belum ada proyek.'}</li>`;
-    $('row-count').textContent = q ? `${found.length}/${rows.length} baris` : `${rows.length} baris`;
+    }).join('');
+    const readOnly = reference.map(({name,status}) => `<li class="proj-row"><span class="project-name">${esc(name)}</span>
+      <span class="scan reference-status">${esc(status)} · Tidak masuk total</span></li>`).join('');
+    $('rows').innerHTML = editable + readOnly || '<li class="empty">Tidak ada hasil.</li>';
+    $('row-count').textContent = q ? `${found.length + reference.length} hasil` : `${rows.length} sizing · ${reference.length} referensi`;
   }
   function feedback(message,updated = false) {
     clearTimeout(feedbackTimer);

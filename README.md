@@ -2,6 +2,20 @@
 
 Simulasi pengadaan dua server fisik terpisah. Data awal: `DSD new.xlsx`, sheet `Project Register`, baris 2–31. Sebanyak 30 entri diringkas menjadi 25 baris sizing; total dicocokkan dengan K33:L35. Host bersama tidak dihitung ganda; empat entri TBA masih placeholder. Kapasitas adalah estimasi, bukan metrik produksi. Tidak perlu backend atau database.
 
+## Perubahan dari register sebelumnya
+
+Nama dan status 30 entri utama tetap. Empat entri setelah rekap juga sudah ada di file lama: **Falcon** (diarsipkan), **Fulan - A Virtual Team**, **ATI Platform**, dan **Mercury** (belum ada estimasi). Keempatnya dapat dicari di aplikasi, tetapi tidak masuk sizing. Tidak ada ETA yang terisi di register.
+
+| Lingkungan | vCPU lama / baru | RAM (GB) lama / baru | SSD (GB) lama / baru |
+|---|---:|---:|---:|
+| DEV | 52 / **54** | 128 / **132** | 1.240 / **1.280** |
+| STAGING | 62 / **62** | 196 / **196** | 1.560 / **1.560** |
+
+- **Host bersama 1:** SQ-BCA Travel Fair, Hermes, Galileo Rewards (GRS), Olympus. Satu alokasi per lingkungan.
+- **ETM AU / NZ:** berbagi host di DEV dan STAGING. **PULSE:** host sendiri di kedua lingkungan.
+- **PH Maverick / Odessy / Argonauts:** berbagi host; inferensi lokal tidak termasuk.
+- **Astraea:** dua VM STAGING, masing-masing 4 vCPU, 16 GB RAM, 100 GB SSD. Total tidak berubah.
+
 ## Jalankan lokal
 
 Dari folder repo:

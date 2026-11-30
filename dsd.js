@@ -28,6 +28,14 @@ const DSD = [
   {"no": "30", "name": "TBA 30 (placeholder)", "dev": [2, 4, 40], "stg": [2, 8, 60]},
 ];
 
+// Project Register B39:B42, K39:L42. No DEV/STAGING allocation in the source.
+const DSD_REFERENCE = [
+  { name: 'Falcon', status: 'Diarsipkan' },
+  { name: 'Fulan - A Virtual Team', status: 'Belum ada estimasi' },
+  { name: 'ATI Platform', status: 'Belum ada estimasi' },
+  { name: 'Mercury', status: 'Belum ada estimasi' },
+];
+
 // CPU ladder, 5th Gen Xeon Scalable (LGA4677), fits Dell R760 / HPE DL380 Gen11 / Lenovo SR650 V3.
 // First rung with enough cores wins. ponytail: fixed ladder, not a price optimiser; add SKUs when vendors quote others.
 const CPUS = [
@@ -172,7 +180,7 @@ function size(rows, p) {
   return { dev: sizeEnv(totals(rows, 'dev'), p, p.dev), stg: sizeEnv(totals(rows, 'stg'), p, p.stg) };
 }
 
-if (typeof module !== 'undefined') module.exports = { DSD, CPUS, DRIVE_TB, GPUS, PLAT, bom, watts, DEFAULTS, totals, pickMem, drivesFor, sizeEnv, size };
+if (typeof module !== 'undefined') module.exports = { DSD, DSD_REFERENCE, CPUS, DRIVE_TB, GPUS, PLAT, bom, watts, DEFAULTS, totals, pickMem, drivesFor, sizeEnv, size };
 
 
 
