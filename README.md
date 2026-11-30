@@ -1,6 +1,6 @@
 # Kalkulator Server DEV & STAGING
 
-Simulasi pengadaan dua server fisik terpisah. Data awal: 30 entri Project Register DSD, diringkas menjadi 25 baris sizing. Host bersama tidak dihitung ganda; empat entri TBA masih placeholder. Kapasitas adalah estimasi, bukan metrik produksi. Tidak perlu backend atau database.
+Simulasi pengadaan dua server fisik terpisah. Data awal: `DSD new.xlsx`, sheet `Project Register`, baris 2–31. Sebanyak 30 entri diringkas menjadi 25 baris sizing; total dicocokkan dengan K33:L35. Host bersama tidak dihitung ganda; empat entri TBA masih placeholder. Kapasitas adalah estimasi, bukan metrik produksi. Tidak perlu backend atau database.
 
 ## Jalankan lokal
 

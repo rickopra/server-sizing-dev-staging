@@ -1,8 +1,8 @@
-// Project Register, no. 1–30. Each tuple is [vCPU, RAM GB, SSD GB]. Shared hosts count once.
+// DSD new.xlsx / Project Register A2:B31, K2:L31. Totals rebuilt and matched K33:L35.
+// Tuple format: [vCPU, RAM GB, SSD GB]. Shared capacity counted once per environment.
 const DSD = [
-  {"no": "1", "name": "SQ-BCA Travel Fair", "dev": [2, 4, 40], "stg": [2, 4, 40]},
+  {"no": "1, 3, 9, 11", "name": "Host bersama 1: SQ-BCA Travel Fair, Hermes, Galileo Rewards (GRS), Olympus (KPI Dashboard)", "dev": [4, 8, 100], "stg": [4, 8, 100]},
   {"no": "2", "name": "Garuda PLP (GA PLP)", "dev": [4, 8, 100], "stg": [4, 16, 100]},
-  {"no": "3, 9, 11, 16, 23, 24, 25", "name": "Host bersama: Hermes, Galileo Rewards (GRS), Olympus, PULSE, PH Maverick, PH Odessy, PH Argonauts", "dev": [4, 8, 100], "stg": [4, 8, 100]},
   {"no": "4", "name": "IRIS (GIP Instance), DEV gabungan", "dev": [4, 8, 80], "stg": [2, 8, 60]},
   {"no": "5", "name": "IRIS (ATI Instance), DEV ikut GIP", "dev": [0, 0, 0], "stg": [2, 8, 60]},
   {"no": "6", "name": "LCCS", "dev": [2, 8, 60], "stg": [4, 8, 80]},
@@ -12,14 +12,15 @@ const DSD = [
   {"no": "10", "name": "Argus / ATI One", "dev": [2, 8, 60], "stg": [2, 8, 60]},
   {"no": "12", "name": "FlyKoto v2.0", "dev": [2, 4, 40], "stg": [2, 4, 40]},
   {"no": "13", "name": "ATI Website (tanpa server ATI)", "dev": [0, 0, 0], "stg": [0, 0, 0]},
-  {"no": "14", "name": "ETM AU, DEV gabungan", "dev": [2, 4, 40], "stg": [2, 4, 40]},
-  {"no": "15", "name": "ETM NZ, DEV ikut AU", "dev": [0, 0, 0], "stg": [2, 4, 40]},
+  {"no": "14, 15", "name": "Host bersama 2: ETM AU, ETM NZ", "dev": [2, 4, 40], "stg": [2, 4, 40]},
+  {"no": "16", "name": "PULSE", "dev": [2, 4, 40], "stg": [2, 4, 40]},
   {"no": "17", "name": "Themis (SQ Fare Filing Automation)", "dev": [2, 4, 40], "stg": [2, 4, 40]},
   {"no": "18", "name": "Muse", "dev": [2, 4, 60], "stg": [2, 4, 60]},
   {"no": "19", "name": "RAGnosis", "dev": [2, 8, 60], "stg": [4, 8, 60]},
   {"no": "20", "name": "Arkon", "dev": [2, 8, 60], "stg": [2, 8, 60]},
   {"no": "21", "name": "Scribe", "dev": [2, 4, 60], "stg": [2, 8, 60]},
   {"no": "22", "name": "FlyNotify", "dev": [2, 4, 40], "stg": [2, 8, 60]},
+  {"no": "23, 24, 25", "name": "Host bersama 3: PH Maverick, PH Odessy, PH Argonauts", "dev": [2, 4, 40], "stg": [2, 4, 40]},
   {"no": "26", "name": "Astraea (2 VM STAGING)", "dev": [4, 16, 100], "stg": [8, 32, 200]},
   {"no": "27", "name": "TBA 27 (placeholder)", "dev": [2, 4, 40], "stg": [2, 8, 60]},
   {"no": "28", "name": "TBA 28 (placeholder)", "dev": [2, 4, 40], "stg": [2, 8, 60]},
@@ -156,12 +157,12 @@ function bom(r, e, p, env) {
     ['Network (data)', `1 x dual-port ${p.nic === '25' ? '10/25GbE SFP28' : '10GbE SFP+'} adapter (OCP 3.0 or PCIe, e.g. ${p.nic === '25' ? 'Broadcom 57414 / Intel E810-XXV' : 'Broadcom 57412 / Intel X710'}) + optics or DAC to match switch`],
     ['Network (other)', '2 x 1GbE RJ45 (LOM or adapter) for management/backup VLAN'],
     ['Management', P.bmc],
-    ['GPU', GPUS[e.gpu] ? GPUS[e.gpu].name : 'None selected'],
+    ['GPU', GPUS[e.gpu] ? GPUS[e.gpu].name : 'None in baseline; quote separately if local inference is in scope'],
     ['Power', `2 x ${psu} W Platinum hot-plug PSU, redundant 1+1 (estimated load ~${w} W)`],
     ['Security', P.tpm + ', Secure Boot, chassis intrusion switch, locking bezel'],
     ['Rack', P.rails],
     ['Warranty', P.warranty],
-    ['Software', `Proxmox VE (subscription optional). Windows Server 2025 Standard: ${winCores} core licences for this host (all physical cores, min 16) for Windows VMs${r.t.win ? '' : ' (not needed: no Windows VM)'}`],
+    ['Software', `Proxmox VE (subscription optional). ${r.t.win ? `Quote Windows Server 2025 Standard separately; ${winCores} core licences under physical-core licensing; confirm terms and CALs.` : 'No Windows VM in this scenario.'}`],
   ];
   if (P.note) rows.push(['Lifecycle', P.note]);
   return rows;

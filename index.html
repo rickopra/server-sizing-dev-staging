@@ -250,7 +250,7 @@
   <div class="bar dialog-head"><h2 id="prices-title">Dasar estimasi harga</h2><button class="quiet" type="button" data-close aria-label="Tutup dasar harga"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div class="dialog-body" id="price-basis"></div>
 </dialog>
-<script src="dsd.js"></script>
+<script src="dsd.js?v=2"></script>
 <script src="price.js"></script>
 <dialog id="rfq" aria-labelledby="rfq-title">
   <div class="bar dialog-head"><h2 id="rfq-title">Salin RFQ</h2><button class="quiet" type="button" data-close aria-label="Tutup RFQ"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
@@ -465,7 +465,7 @@
     ev.preventDefault(); p = readParams(); persist(); renderResults(); $('settings').close(); feedback('Asumsi diterapkan.',true);
   });
   $('copy').addEventListener('click',async () => {
-    const text = ['Draft RFQ: 2 server rack terpisah, DEV dan STAGING',...ENVS.flatMap(([e,l]) => ['',`${l} (1 unit)`,...lines(result[e],e).map(([k,v]) => `${k}: ${v}`)]),'','Mohon sertakan part number OEM, validasi kompatibilitas, kapasitas setelah RAID dan format, konfirmasi stok tanpa inden, harga IDR sebelum/sesudah PPN, dan garansi. Jika ada GPU, validasi kit, pendinginan, dan daya.'].join('\n');
+    const text = ['Draft RFQ: 2 server rack terpisah, DEV dan STAGING',...ENVS.flatMap(([e,l]) => ['',`${l} (1 unit)`,...lines(result[e],e).map(([k,v]) => `${k}: ${v}`)]),'','Mohon kirim penawaran per unit dengan part number OEM, validasi kompatibilitas, kapasitas setelah RAID dan format, status stok di Indonesia dan estimasi waktu kirim, harga IDR sebelum/sesudah PPN, masa berlaku penawaran, dan garansi. Utamakan stok siap kirim. Alternatif OEM setara boleh diajukan dengan BOM terpisah. Pisahkan harga lisensi dan jasa dari perangkat keras. Jika ada GPU, validasi kit, pendinginan, dan daya.'].join('\n');
     try { await navigator.clipboard.writeText(text); feedback('RFQ disalin, tanpa estimasi harga.'); }
     catch {
       $('rfq-text').value = text;
