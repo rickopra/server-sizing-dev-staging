@@ -154,17 +154,23 @@
   @media(max-width:23rem){#grand-price{font-size:1.1rem}.budget button{padding-inline:.45rem}}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;transform:none!important}}
   @media print{
-    @page{margin:12mm}
+    @page{size:A4;margin:0}
     :root,body{background:white;color:black}
     header,main > :not(.print-only),footer,dialog{display:none!important}
-    main{display:block;width:100%;margin:0}.print-only{display:block!important}
-    .print-only h2{font-size:16pt;margin-bottom:3mm}
-    .print-only article+article{break-before:page}
-    .print-only table{font-size:9.5pt;margin-top:3mm}
-    .print-brand{border-bottom:1px solid var(--accent);padding-bottom:3mm;margin-bottom:4mm}
-    .print-brand .ati-logo{width:36mm}
-    .print-only tr{break-inside:avoid}
-    .print-only p{font-size:9pt;margin:.35rem 0;overflow-wrap:anywhere}
+    main{display:block;width:100%;margin:0}.print-only{display:block!important;padding:14mm 15mm;color:var(--ink);print-color-adjust:exact;-webkit-print-color-adjust:exact}
+    .print-brand{display:flex;justify-content:space-between;align-items:end;border-bottom:2px solid var(--accent);padding-bottom:4mm;margin-bottom:6mm}
+    .print-brand .ati-logo{width:38mm}
+    .print-brand h2{font-size:17pt;color:var(--dark);text-align:right}.print-brand p{font-size:9pt;color:var(--muted);text-align:right;margin-top:1mm}
+    .print-only table{font-size:9.5pt;line-height:1.35}
+    .print-only th,.print-only td{padding:2.2mm 3mm;border-top:1px solid var(--line)}
+    .print-only tbody th{width:24%;color:var(--muted);font-weight:600}
+    .print-only thead th{width:auto;background:var(--dark);color:#fff;font-size:12pt;border:0}.print-only thead th:first-child{background:none}
+    .print-only thead small{display:block;font-size:8.5pt;font-weight:400;color:var(--soft)}
+    .print-only td small{display:block;color:var(--muted);font-size:8pt}
+    .print-only td[colspan]{text-align:center}
+    .print-only .key td{font-weight:650;color:var(--dark)}
+    .print-total{display:flex;justify-content:space-between;align-items:center;margin-top:6mm;padding:4mm 5mm;background:var(--soft);border-left:3px solid var(--accent);font-size:11pt}
+    .print-total strong{font-size:13pt;color:var(--dark)}
   }
 </style>
 </head>
@@ -370,7 +376,37 @@
   const range = values => values ? `Rp${fmt(values[0]/1e6)}–${fmt(values[1]/1e6)} juta` : 'Perlu penawaran';
   const priceSource = `<a href="${PRICE_SOURCE}" target="_blank" rel="noopener noreferrer">Gugik: Dell PowerEdge R760</a>`;
   const priceMethod = 'Asumsi anggaran dari Rp450 juta: DEV 45% sampai 75% (1 CPU Silver); STAGING 67% sampai 115% (2 CPU Silver, RAM 512 GB, SSD SAS MU). Batas dibulatkan keluar per Rp25 juta. Faktor ini bukan harga komponen.';
-  const stockNote = 'Vendor perlu konfirmasi part number, kompatibilitas, harga, dan stok tanpa inden.';
+  const pn = (spec,k) => spec.find(([x]) => x === k)?.[1].match(/P\/N (\w+)/)?.[1];
+  const sub = (main,...more) => `${esc(main)}${more.filter(Boolean).length ? `<small>${more.filter(Boolean).map(esc).join(' · ')}</small>` : ''}`;
+  const tb = n => n < 1 ? `${fmt(n*1000)} GB` : `${fmt(n)} TB`;
+  function printSheet(pages,total) {
+    const P = PLAT[p.brand], clean = s => s.replace(/\s*\((verify|hypervisor)[^)]*\)/g,'');
+    const col = ({e,r,spec,estimate}) => {
+      const s = p[e], c = r.cpu, psu = P.psu.find(x => x >= watts(r,s)*1.2) || P.psu.at(-1);
+      return {
+        CPU: sub(`${c.sockets} × ${c.sku.replace('Intel ','')}`, `${r.physCores} core / ${2*r.physCores} thread`, pn(spec,'CPU') && `P/N ${pn(spec,'CPU')}`),
+        RAM: sub(`${r.mem.gb} GB DDR5 ECC`, `${r.mem.n} × ${r.mem.size} GB RDIMM`, r.mem.part && `P/N ${r.mem.part}`),
+        'SSD data': sub(`${r.st.n} × ${tb(s.driveTB)} ${s.iface} SSD`, s.cls === 'RI' ? 'Read Intensive' : 'Mixed Use', pn(spec,'VM data drives') && `P/N ${pn(spec,'VM data drives')}`),
+        RAID: sub(`RAID ${s.raid} · ${fmt(r.st.usableTB)} TB`, P.raid[s.iface].split(' (')[0], pn(spec,'RAID controller') && `P/N ${pn(spec,'RAID controller')}`),
+        Boot: esc(clean(P.boot).split(', ').slice(1).join(', ')),
+        Jaringan: esc(`2 × ${p.nic === '25' ? '10/25GbE SFP28' : '10GbE SFP+'} + 2 × 1GbE RJ45`),
+        GPU: GPUS[s.gpu] ? esc(GPUS[s.gpu].name) : '',
+        Manajemen: esc(clean(P.bmc).split(',')[0]),
+        PSU: esc(`2 × ${psu} W Platinum, redundan`),
+        Keamanan: esc(`${P.tpm.split(' (')[0]}, Secure Boot`),
+        Garansi: esc(P.warranty.split(' (')[0]),
+        Software: sub('Proxmox VE', r.t.win && 'Windows Server dikutip terpisah'),
+        Estimasi: esc(range(estimate)),
+      };
+    };
+    const [dev,stg] = pages.map(col), date = new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+    const body = Object.keys(dev).filter(k => dev[k] || stg[k]).map(k => `<tr${['CPU','RAM','RAID','Estimasi'].includes(k) ? ' class="key"' : ''}><th scope="row">${k}</th>${
+      dev[k] === stg[k] ? `<td colspan="2">${dev[k]}</td>` : `<td>${dev[k] || '-'}</td><td>${stg[k] || '-'}</td>`}</tr>`).join('');
+    return `<article><div class="print-brand"><img class="ati-logo" src="ati-logo.png" alt="ATI Business Group" width="567" height="179">
+      <div><h2>Usulan Server DEV &amp; STAGING</h2><p>2 server fisik terpisah · ${date}</p></div></div>
+      <table><thead><tr><th></th>${pages.map(({label,model}) => `<th scope="col">${label}<small>${esc(model)}</small></th>`).join('')}</tr></thead><tbody>${body}</tbody></table>
+      <div class="print-total"><span>Total estimasi · belum PPN</span><strong>${range(total)}</strong></div></article>`;
+  }
   $('price-basis').innerHTML = `<p><strong>Anggaran awal, bukan harga vendor.</strong></p><p>${PRICE_SCOPE}</p>
     <p>${priceSource}, dicek ${PRICE_DATE}: Rp${fmt(PRICE_BASELINE)} untuk 2 × Xeon Gold 6438N, RAM 256 GB dan 3 × HDD SAS 2,4 TB. Listing berstatus inden. Ini pembanding, bukan konfigurasi rekomendasi.</p>
     <p>${priceMethod}</p><p>Konfigurasi di luar dua acuan perlu penawaran tersendiri.</p>`;
@@ -395,17 +431,11 @@
         ${r.ramNeed > r.mem.gb * .9 ? `<p class="small error">RAM ketat: ${fmt(r.ramNeed)}/${fmt(r.mem.gb)} GB (${fmt(r.ramUse)}%)</p>` : ''}
         <div class="lane-foot"><p class="price">${range(estimate)}${estimate ? ' <span class="estimate">estimasi</span>' : ''}</p>
         <button class="quiet" type="button" data-spec="${e}" aria-label="Spesifikasi ${label}">${icon('file')}Spesifikasi</button></div>`;
-      pages.push({label,model,estimate,spec:lines(r,e)});
+      pages.push({e,r,label,model,estimate,spec:lines(r,e)});
     }
     const total = totalPrice(...prices);
     $('grand-price').textContent = total ? range(total) : pages.length === 2 ? 'Perlu penawaran' : 'Belum lengkap';
-    $('print-specs').innerHTML = pages.length !== 2 ? '<p>Spesifikasi belum lengkap untuk dua server.</p>' : pages.map(({label,model,estimate,spec},i) =>
-      `<article><div class="print-brand"><img class="ati-logo" src="ati-logo.png" alt="ATI Business Group" width="567" height="179"></div>
-      <h2>${label} · ${esc(model)}</h2><p>1 server fisik · Simulasi pengadaan ATI</p>
-      <p><strong>Estimasi ${label}: ${range(estimate)}</strong></p>${i ? '' : `<p><strong>Total estimasi DEV + STAGING: ${range(total)}</strong></p>`}
-      <table><tbody>${tableRows(spec)}</tbody></table><p>${stockNote}</p>
-      ${estimate ? `<p>Pembanding: ${priceSource} (Rp${fmt(PRICE_BASELINE)}, konfigurasi berbeda, inden). ${PRICE_SCOPE}</p>` : ''}
-      ${!i && prices.some(Boolean) ? `<p>${priceMethod}</p>` : ''}</article>`).join('');
+    $('print-specs').innerHTML = pages.length !== 2 ? '<p>Spesifikasi belum lengkap untuk dua server.</p>' : printSheet(pages,total);
     $('copy').disabled = $('print').disabled = pages.length !== 2;
     $('totals').innerHTML = ENVS.map(([e,l]) => `<div><dt>Total input ${l}</dt><dd>${demand(totals(rows,e))}</dd></div>`).join('');
   }
